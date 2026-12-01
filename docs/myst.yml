@@ -70,7 +70,10 @@ project:
         - file: examples/fullscreen-dashboard.ipynb
         - file: examples/ensemble-forecast.ipynb
 site:
-  template: book-theme
+  # Pinned so builds are reproducible: an unpinned `book-theme` fetches the latest
+  # theme, which can require a newer mystmd than package-lock.json provides.
+  # Bump this together with mystmd in package.json.
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
   nav:
     - title: GitHub
       url: https://github.com/developmentseed/manywidgets
