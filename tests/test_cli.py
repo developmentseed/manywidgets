@@ -131,7 +131,11 @@ def test_minimum_plugin_version_is_defined_once():
 
 def test_dev_without_watchfiles_explains_how_to_get_it(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "watchfiles", None)  # makes `import watchfiles` fail
-    monkeypatch.delenv("ANYWIDGET_HMR", raising=False)
+    # setenv first: delenv(raising=False) records nothing when the variable is
+    # absent, so mw.dev()'s ANYWIDGET_HMR=1 would outlive the test, and every
+    # widget class defined later in the session would start a watcher thread.
+    monkeypatch.setenv("ANYWIDGET_HMR", "")
+    monkeypatch.delenv("ANYWIDGET_HMR")
     assert mw.dev() is False
     out = capsys.readouterr().out
     assert "watchfiles" in out and 'pip install "manywidgets[dev]"' in out
@@ -142,7 +146,11 @@ def test_dev_without_watchfiles_explains_how_to_get_it(monkeypatch, capsys):
 
 def test_dev_starts_watching_existing_file_widgets(tmp_path, monkeypatch, capsys):
     pytest.importorskip("watchfiles")
-    monkeypatch.delenv("ANYWIDGET_HMR", raising=False)
+    # setenv first: delenv(raising=False) records nothing when the variable is
+    # absent, so mw.dev()'s ANYWIDGET_HMR=1 would outlive the test, and every
+    # widget class defined later in the session would start a watcher thread.
+    monkeypatch.setenv("ANYWIDGET_HMR", "")
+    monkeypatch.delenv("ANYWIDGET_HMR")
     js = tmp_path / "late.js"
     js.write_text("export default { render() {} };\n")
 
