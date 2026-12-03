@@ -62,6 +62,11 @@ jobs:
         run: npx myst build --html
         env:
           BASE_URL: /manywidgets
+          # The theme's renderer fetches pages from myst's content server on
+          # localhost while it is busy rendering our large (~30 MB) widget pages.
+          # Node's default 250 ms per-address connect window can expire on a slow
+          # runner, causing intermittent "fetch failed ... ETIMEDOUT".
+          NODE_OPTIONS: --network-family-autoselection-attempt-timeout=5000
 
       - uses: actions/upload-pages-artifact@v3
         with:
