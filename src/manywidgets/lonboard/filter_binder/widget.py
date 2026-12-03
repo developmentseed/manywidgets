@@ -5,9 +5,11 @@ a :class:`~manywidgets.Slider` with ``low_field == high_field == "value"``) and
 writes it to a layer's ``filter_range`` (from ``DataFilterExtension``). Works live
 and in static export.
 
-In a live kernel a Python observer keeps the layer in sync even if this widget is
-never displayed; static export has no kernel, so there the binder must be rendered
-(e.g. inside a ``Column``) for its JavaScript to activate.
+The binding runs in the browser when the widget's model is created, so the
+binder does not need to be displayed (static export: plugin v0.4.0 or later;
+with an older plugin it must be rendered, e.g. inside a ``Column``). Displaying
+it shows a one-line status; ``show_status=False`` hides that. In a live kernel
+a Python observer also keeps the layer's trait in sync on the Python side.
 """
 
 from __future__ import annotations
@@ -44,6 +46,9 @@ class FilterBinder(BaseWidget):
         "filter_range", help="Layer trait to write [low, high] to."
     ).tag(sync=True)
     label = traitlets.Unicode("", help="Optional status label.").tag(sync=True)
+    show_status = traitlets.Bool(
+        True, help="Show the one-line status when the binder is displayed."
+    ).tag(sync=True)
 
     def __init__(self, source=None, layer=None, **kwargs):
         if source is not None:
@@ -51,10 +56,10 @@ class FilterBinder(BaseWidget):
         if layer is not None:
             kwargs.setdefault("layer", layer)
         super().__init__(**kwargs)
-        # Live-kernel fallback: keep ``filter_range`` in sync via a Python observer
-        # so the binding works even when this widget is never displayed. Inert in
-        # static export (no kernel); the JS ``render()`` covers that path. See the
-        # docstring note. (The observer attaches only if ``source`` is set here.)
+        # Keep ``filter_range`` right on the Python side too (so an executed
+        # notebook stores the filtered state). The browser does the same in JS,
+        # which is what a static export relies on. (The observer attaches only
+        # if ``source`` is set here.)
         if self.source is not None:
             names = list(dict.fromkeys([self.low_field, self.high_field]))
             self.source.observe(self._sync_filter, names=names)

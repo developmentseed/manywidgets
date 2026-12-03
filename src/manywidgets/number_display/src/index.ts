@@ -1,12 +1,4 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, asNumber } from "@manywidgets/core";
-
-interface NumberDisplayModel {
-  value: number;
-  format: string;
-  duration: number;
-  label: string;
-}
+import { asNumber, widget } from "@manywidgets/core";
 
 function defaultFormat(n: number): string {
   return Number.isInteger(n) ? String(n) : String(+n.toFixed(2));
@@ -42,9 +34,7 @@ export function formatNumber(n: number, spec: string): string {
 
 const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
 
-function render({ model, el }: RenderProps<NumberDisplayModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
-
+export default widget(({ model, el, cleanup }) => {
   const container = document.createElement("div");
   container.className = "manywidgets-numberdisplay";
 
@@ -60,6 +50,10 @@ function render({ model, el }: RenderProps<NumberDisplayModel>): () => void {
   el.appendChild(container);
 
   let displayed = 0;
+  let alive = true;
+  cleanup(() => {
+    alive = false; // stops a running count-up animation
+  });
   const setText = (n: number) => {
     valueEl.textContent = formatNumber(n, model.get("format"));
   };
@@ -77,6 +71,7 @@ function render({ model, el }: RenderProps<NumberDisplayModel>): () => void {
         ? performance.now()
         : Date.now();
     const frame = (now: number) => {
+      if (!alive) return;
       const p = Math.min(1, (now - t0) / duration);
       displayed = start + (target - start) * easeOut(p);
       setText(displayed);
@@ -92,13 +87,9 @@ function render({ model, el }: RenderProps<NumberDisplayModel>): () => void {
 
   animateTo(asNumber(model.get("value")));
 
-  model.on("change:value", () => animateTo(asNumber(model.get("value"))));
-  model.on("change:format", () => setText(displayed));
-  model.on("change:label", () => {
+  model.on("value", () => animateTo(asNumber(model.get("value"))));
+  model.on("format", () => setText(displayed));
+  model.on("label", () => {
     labelEl.textContent = model.get("label");
   });
-
-  return disposeTheme;
-}
-
-export default { render };
+});

@@ -126,4 +126,38 @@ describe("Chart", () => {
     const chart = instances[instances.length - 1] as { options: { color: string } };
     expect(chart.options).toHaveProperty("color");
   });
+
+  it("publishes a `configure` hook: the full Chart.js config, before create and before update", async () => {
+    const { extend } = await import("@manywidgets/core");
+    const el = mountEl();
+    const model = fakeModel(baseState({ y_label: "distance" }));
+    const seen: string[] = [];
+    const km = extend(widget, {
+      configure(config: { type: string; data: { datasets: unknown[] }; options: any }) {
+        seen.push(`${config.type}:${config.data.datasets.length}`);
+        config.options.scales.y.ticks.callback = (v: number) => `${v} km`;
+      },
+    });
+    const before = instances.length;
+    await km.render!({ model, el });
+    const chart = instances[instances.length - 1] as { options: any };
+    expect(instances.length).toBe(before + 1);
+    expect(chart.options.scales.y.ticks.callback(3)).toBe("3 km");
+    expect(chart.options.scales.y.title.text).toBe("distance"); // the built-in options are all there
+
+    model.set("title", "Updated");
+    expect(seen).toEqual(["line:1", "line:1"]);
+    expect(chart.options.scales.y.ticks.callback(4)).toBe("4 km");
+    expect(chart.options.plugins.title.text).toBe("Updated");
+  });
+
+  it("destroys the chart and stops listening on cleanup", async () => {
+    const el = mountEl();
+    const model = fakeModel(baseState());
+    const dispose = (await widget.render!({ model, el })) as () => void;
+    expect(model.listenerCount("change:series_data")).toBe(1);
+    dispose();
+    expect(model.listenerCount("change:series_data")).toBe(0);
+    expect(model.listenerCount("change:theme_vars")).toBe(0);
+  });
 });

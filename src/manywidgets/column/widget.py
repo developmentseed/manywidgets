@@ -1,8 +1,7 @@
 """Column — lay out child widgets in a vertical flex column.
 
 The vertical sibling of :class:`~manywidgets.Row`. Children stay interactive and
-linked, live and in static export; the JS mounts each child via
-``@manywidgets/core``'s ``renderChild``.
+linked, live and in static export. ``theme=`` / ``style=`` cascade to the children.
 """
 
 from __future__ import annotations
@@ -27,7 +26,6 @@ class Column(BaseWidget):
         "stretch", help="CSS align-items (cross axis)."
     ).tag(sync=True)
 
-    _myst_child_traits = traitlets.List(["children"]).tag(sync=True)
 
     def __init__(self, *children, **kwargs):
         if children:

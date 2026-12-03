@@ -3,11 +3,10 @@
 Each preset is a small dict (``label`` plus camera keys like ``longitude`` /
 ``latitude`` / ``zoom``); clicking a button animates the target map there.
 
-It works live and in static export (no kernel) without any lonboard change. The
-JS resolves the ``Map`` through ``@manywidgets/core``'s ``resolveModel`` and
-delivers lonboard's existing ``"fly-to"`` custom message with ``sendCustom`` —
-which fires the map's ``msg:custom`` listener locally (via the Backbone model
-live, or the static-export comm mock), the same path a real kernel comm takes.
+It works live and in static export (no kernel) without any lonboard change: the
+JS delivers lonboard's own ``"fly-to"`` custom message to the map in the
+browser (the runtime's ``flyTo`` helper), the same message ``Map.fly_to`` sends
+from Python.
 """
 
 from __future__ import annotations

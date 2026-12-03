@@ -1,5 +1,11 @@
 # Binder
 
+> **Deprecated.** Use [`mw.link`](../guides/linking.md) instead:
+> `Binder(source=a, target=b, target_field="width", multiplier=100)` becomes
+> `mw.link((a, "value"), (b, "width"), js="v * 100")`. `mw.link` does not need to
+> be displayed. `Binder` keeps working (it now runs on the same code) and emits a
+> `DeprecationWarning`.
+
 Link a source widget's trait into a target's, with an optional linear transform
 (`multiplier`/`offset`) or a nested dotted-path target.
 

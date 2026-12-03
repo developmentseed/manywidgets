@@ -63,4 +63,16 @@ describe("Stat", () => {
       window.getComputedStyle = style;
     }
   });
+
+  it("publishes a `format` hook for subclasses (extend(Stat, { format }))", async () => {
+    const { extend } = await import("@manywidgets/core");
+    const el = mountEl();
+    const model = fakeModel({ label: "Distance", value: 12, unit: "", delta: null });
+    const km = extend(widget, { format: (v: number) => `${v.toFixed(1)} km` });
+    await km.render!({ model, el });
+    const value = el.querySelector(".manywidgets-stat__value")!;
+    expect(value.textContent).toBe("12.0 km");
+    model.set("value", 3);
+    expect(value.textContent).toBe("3.0 km");
+  });
 });

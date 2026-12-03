@@ -32,15 +32,21 @@ layer = ScatterplotLayer.from_geopandas(
 )
 m = Map(layer, basemap=None)
 slider = RangeSlider(min=lo, max=hi, low=lo, high=hi)
-binder = FilterBinder(slider, layer)   # slider.low/high -> layer.filter_range
+FilterBinder(slider, layer)            # slider.low/high -> layer.filter_range
 
-Column(slider, binder, m)
+Column(slider, m)                      # the binder itself needs no display
 ```
 
+The binding runs in the browser as soon as the binder exists, live and in
+static export; you do not have to display it. If you do display it, it shows a
+one-line status (`filter: low/high → filter_range [lo, hi]`, class
+`manywidgets-filterbinder`); pass `show_status=False` to hide that line.
+
 ```{note}
-For **static export**, include the binder somewhere in your displayed layout (e.g.
-`Column(slider, binder, m)`) so its JavaScript activates — an exported page has no
-kernel. In a **live kernel** the binding also works without displaying the binder.
+Not displaying the binder needs `myst-anywidget-static-export` **v0.4.0** or
+later for static export. With an older plugin, keep it in the displayed layout
+(`Column(slider, binder, m)`, with `show_status=False` if you do not want the
+status line).
 ```
 
 ## API

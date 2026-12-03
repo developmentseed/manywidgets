@@ -1,13 +1,6 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, safeSaveChanges } from "@manywidgets/core";
+import { widget } from "@manywidgets/core";
 
 type Option = string | number | [string, unknown];
-
-interface DropdownModel {
-  options: Option[];
-  value: unknown;
-  label: string;
-}
 
 function optionLabel(opt: Option): string {
   return Array.isArray(opt) ? String(opt[0]) : String(opt);
@@ -16,9 +9,7 @@ function optionValue(opt: Option): unknown {
   return Array.isArray(opt) ? opt[1] : opt;
 }
 
-function render({ model, el }: RenderProps<DropdownModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
-
+export default widget(({ model, el }) => {
   const container = document.createElement("div");
   container.className = "manywidgets-dropdown";
 
@@ -61,16 +52,11 @@ function render({ model, el }: RenderProps<DropdownModel>): () => void {
     const opt = current[Number(select.value)];
     if (opt === undefined) return;
     model.set("value", optionValue(opt));
-    safeSaveChanges(model);
   });
 
-  model.on("change:options", rebuild);
-  model.on("change:value", syncValue);
-  model.on("change:label", () => {
+  model.on("options", rebuild);
+  model.on("value", syncValue);
+  model.on("label", () => {
     label.textContent = model.get("label");
   });
-
-  return disposeTheme;
-}
-
-export default { render };
+});

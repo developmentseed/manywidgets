@@ -61,3 +61,26 @@ from ipywidgets import jslink
 
 jslink((table, "selected"), (geo_map, "selected"))
 ```
+
+## Extending
+
+For cell text the built-in `format` values cannot produce, subclass `Table` and
+use its `formatCell(value, column, row)` hook with
+[`extend()`](../guides/create-your-own-widget.md). Return the text for the
+cell, or `undefined` to keep the built-in formatting for that cell. Sorting
+still uses the raw values.
+
+```python
+import manywidgets as mw
+
+class MoneyTable(mw.Table):
+    _esm = """
+    import { extend } from "manywidgets";
+    import Table from "manywidgets:super";
+    export default extend(Table, {
+      formatCell(value, column) {
+        if (column.key === "cost") return "$" + Number(value).toFixed(2);
+      },
+    });
+    """
+```

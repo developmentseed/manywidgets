@@ -1,13 +1,7 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, onChanges } from "@manywidgets/core";
+import { widget } from "@manywidgets/core";
 
 type Color = string | number[];
 type Entry = [Color, string];
-
-interface LegendModel {
-  entries: Entry[];
-  title: string;
-}
 
 function toCss(color: Color): string {
   if (typeof color === "string") return color;
@@ -19,9 +13,7 @@ function toCss(color: Color): string {
   return "transparent";
 }
 
-function render({ model, el }: RenderProps<LegendModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
-
+export default widget(({ model, el }) => {
   const container = document.createElement("div");
   container.className = "manywidgets-legend";
 
@@ -41,7 +33,7 @@ function render({ model, el }: RenderProps<LegendModel>): () => void {
     titleEl.style.display = title ? "" : "none";
 
     list.replaceChildren();
-    for (const entry of model.get("entries") || []) {
+    for (const entry of (model.get("entries") || []) as Entry[]) {
       const [color, label] = entry;
       const li = document.createElement("li");
       li.className = "manywidgets-legend__item";
@@ -58,9 +50,5 @@ function render({ model, el }: RenderProps<LegendModel>): () => void {
   }
 
   update();
-  onChanges(model, ["entries", "title"], update);
-
-  return disposeTheme;
-}
-
-export default { render };
+  model.on("entries title", update);
+});

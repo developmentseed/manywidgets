@@ -19,6 +19,8 @@ from ._radix_tokens import (
     RADIX_MATCHING_GRAY_COLORS,
     RADIX_ROOT_COLOR_TOKENS,
 )
+from dataclasses import fields
+
 from ._theme import Theme
 
 RADIX_SOURCE = "Adapted from Radix Themes/Colors token values, MIT license."
@@ -330,33 +332,33 @@ _DARK_SEMANTIC_TOKENS = {
 }
 
 _SEMANTIC_TOKENS = {
-    "--mw-color-accent": "var(--myst-color-primary, var(--mw-accent-9))",
-    "--mw-color-accent-hover": "var(--myst-color-primary-hover, var(--mw-accent-10))",
-    "--mw-color-accent-soft": "var(--myst-color-active-bg, var(--mw-accent-a3))",
-    "--mw-color-accent-surface": "var(--myst-color-accent-surface, var(--mw-accent-surface))",
-    "--mw-color-text": "var(--myst-color-text, var(--jp-content-font-color1, var(--mw-gray-12)))",
+    "--mw-color-accent": "var(--mw-accent-9)",
+    "--mw-color-accent-hover": "var(--mw-accent-10)",
+    "--mw-color-accent-soft": "var(--mw-accent-a3)",
+    "--mw-color-accent-surface": "var(--mw-accent-surface)",
+    "--mw-color-text": "var(--mw-gray-12)",
     "--mw-color-text-muted": (
-        "var(--myst-color-text-secondary, var(--jp-content-font-color2, var(--mw-gray-11)))"
+        "var(--mw-gray-11)"
     ),
-    "--mw-color-border": "var(--myst-color-border, var(--jp-border-color2, var(--mw-gray-6)))",
+    "--mw-color-border": "var(--mw-gray-6)",
     "--mw-color-border-strong": (
-        "var(--myst-color-border-strong, var(--jp-border-color1, var(--mw-gray-7)))"
+        "var(--mw-gray-7)"
     ),
     "--mw-color-surface": (
-        "var(--myst-color-bg, var(--jp-layout-color1, var(--mw-color-background)))"
+        "var(--mw-color-background)"
     ),
     "--mw-color-surface-elevated": (
-        "var(--myst-color-surface, var(--jp-layout-color2, var(--mw-color-panel-solid)))"
+        "var(--mw-color-panel-solid)"
     ),
     "--mw-color-on-accent": "var(--mw-accent-contrast)",
     "--mw-color-code-bg": (
-        "var(--myst-color-bg-secondary, var(--jp-layout-color2, var(--mw-gray-3)))"
+        "var(--mw-gray-3)"
     ),
-    "--mw-color-positive": "var(--myst-color-success, var(--mw-green-11))",
-    "--mw-color-negative": "var(--myst-color-danger, var(--mw-red-11))",
-    "--mw-color-warning": "var(--myst-color-warning, var(--mw-amber-11))",
-    "--mw-color-info": "var(--myst-color-info, var(--mw-blue-11))",
-    "--mw-color-focus": "var(--myst-color-focus-ring, var(--mw-focus-8))",
+    "--mw-color-positive": "var(--mw-green-11)",
+    "--mw-color-negative": "var(--mw-red-11)",
+    "--mw-color-warning": "var(--mw-amber-11)",
+    "--mw-color-info": "var(--mw-blue-11)",
+    "--mw-color-focus": "var(--mw-focus-8)",
 }
 
 _LIGHT_CHART_PALETTE = [
@@ -393,11 +395,16 @@ def radix_theme(
     gray: str = "auto",
     radius: str = "medium",
     scaling: str = "100%",
+    **overrides: object,
 ) -> Theme:
     """Return a Radix-adapted manywidgets theme.
 
     The returned theme is plain serialized ``--mw-*`` variables. It does not
     depend on ``@radix-ui/themes`` or React at runtime.
+
+    Any other keyword is a :class:`Theme` field applied on top
+    (``color_accent="#0f766e"``, ``palette=[...]``, ``tokens={...}``), the same
+    as calling ``.extend(...)`` on the result.
     """
 
     _validate_choice("appearance", appearance, ("light", "dark"))
@@ -425,7 +432,18 @@ def radix_theme(
     tokens.update(RADIX_RADIUS_PRESETS[radius])
     tokens["--mw-scaling"] = RADIX_SCALING_PRESETS[scaling]
 
-    return Theme(tokens=tokens, palette=_palette(appearance))
+    theme = Theme(tokens=tokens, palette=_palette(appearance))
+    if not overrides:
+        return theme
+    known = {f.name for f in fields(Theme)}
+    unknown = sorted(set(overrides) - known)
+    if unknown:
+        raise TypeError(
+            f"unknown theme option(s): {', '.join(unknown)}. Options are appearance, accent, "
+            "gray, radius, scaling, or a Theme field such as color_accent, color_surface, "
+            'color_text, palette, tokens={"--mw-…": …}.'
+        )
+    return theme.extend(**overrides)
 
 
 def light_theme(
@@ -434,8 +452,9 @@ def light_theme(
     gray: str = "auto",
     radius: str = "medium",
     scaling: str = "100%",
+    **overrides: object,
 ) -> Theme:
-    """Return a light Radix-adapted manywidgets theme."""
+    """Return a light Radix-adapted manywidgets theme (see :func:`radix_theme`)."""
 
     return radix_theme(
         appearance="light",
@@ -443,6 +462,7 @@ def light_theme(
         gray=gray,
         radius=radius,
         scaling=scaling,
+        **overrides,
     )
 
 
@@ -452,8 +472,9 @@ def dark_theme(
     gray: str = "auto",
     radius: str = "medium",
     scaling: str = "100%",
+    **overrides: object,
 ) -> Theme:
-    """Return a dark Radix-adapted manywidgets theme."""
+    """Return a dark Radix-adapted manywidgets theme (see :func:`radix_theme`)."""
 
     return radix_theme(
         appearance="dark",
@@ -461,6 +482,7 @@ def dark_theme(
         gray=gray,
         radius=radius,
         scaling=scaling,
+        **overrides,
     )
 
 

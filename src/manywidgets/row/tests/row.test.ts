@@ -18,8 +18,8 @@ describe("Row", () => {
     const cells = container.querySelectorAll(".manywidgets-row__cell");
     expect(cells.length).toBe(2);
     expect(host.mounted).toEqual(["IPY_MODEL_a", "IPY_MODEL_b"]);
-    expect(cells[0].getAttribute("data-child")).toBe("IPY_MODEL_a");
-    expect(cells[1].getAttribute("data-child")).toBe("IPY_MODEL_b");
+    expect(cells[0].querySelector("[data-child]")!.getAttribute("data-child")).toBe("IPY_MODEL_a");
+    expect(cells[1].querySelector("[data-child]")!.getAttribute("data-child")).toBe("IPY_MODEL_b");
   });
 
   it("disposes children on cleanup", async () => {
@@ -38,5 +38,19 @@ describe("Row", () => {
     await widget.render({ model, el, host } as never);
     model.set("gap", "32px");
     expect(el.querySelector<HTMLElement>(".manywidgets-row")!.style.gap).toBe("32px");
+  });
+
+  it("applies theme=/style= (theme_vars) to its element so children inherit it", async () => {
+    const host = fakeHost();
+    const el = mountEl();
+    const model = fakeModel({ children: ["IPY_MODEL_a"], gap: "8px", align: "stretch", theme_vars: { "--mw-color-accent": "green" } });
+    const dispose = await widget.render({ model, el, host } as never);
+    expect(el.classList.contains("manywidgets-theme")).toBe(true);
+    expect(el.style.getPropertyValue("--mw-color-accent")).toBe("green");
+    model.set("theme_vars", { "--mw-color-accent": "blue" });
+    expect(el.style.getPropertyValue("--mw-color-accent")).toBe("blue");
+    dispose();
+    model.set("theme_vars", { "--mw-color-accent": "red" });
+    expect(el.style.getPropertyValue("--mw-color-accent")).toBe("blue");
   });
 });

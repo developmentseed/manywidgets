@@ -5,7 +5,7 @@ NO Python kernel involved — then asserts:
 
   1. the Chart rendered a <canvas>,
   2. both Sliders rendered range inputs,
-  3. the Binder resolved (status line shows the check mark),
+  3. the Binder resolved (status line reads "link: …"),
   4. jsdlink works: dragging the height slider changes the chart's height,
   5. Binder works: dragging the width slider changes the chart's width
      (width = value*100 + 200),
@@ -38,7 +38,7 @@ PROBE = r"""
     label: s.querySelector('.manywidgets-slider__label')?.textContent || '',
     value: s.querySelector('.manywidgets-slider__input')?.value,
   }));
-  const binder = q('.manywidgets-binder')[0];
+  const binder = q('.manywidgets-link')[0];
   const stat = q('.manywidgets-stat')[0];
   return {
     hosts: hosts.length,
@@ -156,7 +156,7 @@ def main() -> int:
                 failures.append("Chart did not render a <canvas>")
             if len([s for s in state["sliders"] if s["value"] is not None]) < 2:
                 failures.append(f"expected 2 sliders, got {state['sliders']}")
-            if not state["binderText"] or "✅" not in state["binderText"]:
+            if not state["binderText"] or not state["binderText"].startswith("link: "):
                 failures.append(f"Binder did not resolve: {state['binderText']!r}")
 
             # 4. jsdlink: height slider -> chart height
@@ -219,7 +219,7 @@ def main() -> int:
                 "/number-display/": ".manywidgets-numberdisplay__value",
                 "/text/": ".manywidgets-text",
                 "/legend/": ".manywidgets-legend__swatch",
-                "/binder/": ".manywidgets-binder",
+                "/binder/": ".manywidgets-link",
                 # Layout pages: assert the container rendered a real child inside it.
                 "/row/": ".manywidgets-row .manywidgets-stat",
                 "/column/": ".manywidgets-column .manywidgets-numberdisplay__value",

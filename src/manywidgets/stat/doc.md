@@ -28,3 +28,21 @@ display(btn, clicks)
 ## API
 
 {api-table}
+
+## Extending
+
+`Stat` publishes one hook for [`extend()`](../guides/create-your-own-widget.md):
+`format(value, { model })` returns the text shown for the value.
+
+```python
+import manywidgets as mw
+
+class KmStat(mw.Stat):
+    _esm = """
+    import { extend } from "manywidgets";
+    import Stat from "manywidgets:super";
+    export default extend(Stat, {
+      format(value) { return Number(value).toFixed(1) + " km"; },
+    });
+    """
+```

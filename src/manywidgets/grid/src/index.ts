@@ -1,14 +1,4 @@
-import type { RenderProps } from "@anywidget/types";
-import { asNumber, renderChild, resolveModel, type RenderArgs } from "@manywidgets/core";
-
-interface GridModel {
-  children: string[];
-  columns: number | string;
-  gap: string;
-  template_areas: string;
-  template_rows: string;
-  height: string;
-}
+import { type RenderArgs, asNumber, getWidget, mountChild, widget } from "@manywidgets/core";
 
 function columnsTracks(columns: number | string): string {
   if (typeof columns === "string") return columns;
@@ -19,7 +9,7 @@ async function placementFor(
   args: RenderArgs,
   ref: string,
 ): Promise<{ colSpan: number; rowSpan: number; area: string }> {
-  const handle = await resolveModel(args.model, ref).catch(() => null);
+  const handle = await getWidget(args, ref).catch(() => null);
   return {
     colSpan: Math.max(1, asNumber(handle?.get("col_span"), 1)),
     rowSpan: Math.max(1, asNumber(handle?.get("row_span"), 1)),
@@ -27,8 +17,10 @@ async function placementFor(
   };
 }
 
-async function render(args: RenderProps<GridModel>): Promise<() => void> {
-  const { model, el } = args;
+export default widget(async ({ model, el, host, cleanup }) => {
+  // theme=/style= on a container: the --mw-* vars are set on `el` and cascade
+  // to every child mounted below.
+  const args: RenderArgs = { model: model.model, host };
   const container = document.createElement("div");
   container.className = "manywidgets-grid";
   el.appendChild(container);
@@ -53,7 +45,7 @@ async function render(args: RenderProps<GridModel>): Promise<() => void> {
     for (const ref of refs) {
       const cell = document.createElement("div");
       cell.className = "manywidgets-grid__cell";
-      const { colSpan, rowSpan, area } = await placementFor(args as unknown as RenderArgs, ref);
+      const { colSpan, rowSpan, area } = await placementFor(args, ref);
       if (area) {
         cell.style.gridArea = area;
       } else {
@@ -61,23 +53,14 @@ async function render(args: RenderProps<GridModel>): Promise<() => void> {
         if (rowSpan > 1) cell.style.gridRow = `span ${rowSpan}`;
       }
       container.appendChild(cell);
-      cleanups.push(await renderChild(args as unknown as RenderArgs, ref, cell));
+      cleanups.push(await mountChild(args, ref, cell));
     }
   }
 
   applyStyle();
   await build();
 
-  model.on("change:columns", applyStyle);
-  model.on("change:gap", applyStyle);
-  model.on("change:template_areas", applyStyle);
-  model.on("change:template_rows", applyStyle);
-  model.on("change:height", applyStyle);
-  model.on("change:children", () => {
-    void build();
-  });
-
-  return () => cleanups.forEach((d) => d());
-}
-
-export default { render };
+  model.on("columns gap template_areas template_rows height", applyStyle);
+  model.on("children", () => void build());
+  cleanup(() => cleanups.forEach((d) => d()));
+});

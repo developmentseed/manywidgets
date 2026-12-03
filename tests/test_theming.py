@@ -72,40 +72,40 @@ def test_radix_adapted_tokens_include_scales_and_semantics():
     )
     assert "0 3px 12px -4px var(--mw-black-a2)" in vars_["--mw-shadow-3"]
     assert vars_["--mw-color-text"] == (
-        "var(--myst-color-text, var(--jp-content-font-color1, var(--mw-gray-12)))"
+        "var(--mw-gray-12)"
     )
 
 
-def test_radix_semantics_include_verified_myst_fallbacks():
+def test_radix_semantics_do_not_defer_to_the_host_page():
     vars_ = light.to_vars()
 
     assert vars_["--mw-color-surface"] == (
-        "var(--myst-color-bg, var(--jp-layout-color1, var(--mw-color-background)))"
+        "var(--mw-color-background)"
     )
     assert vars_["--mw-color-surface-elevated"] == (
-        "var(--myst-color-surface, var(--jp-layout-color2, var(--mw-color-panel-solid)))"
+        "var(--mw-color-panel-solid)"
     )
     assert vars_["--mw-color-border"] == (
-        "var(--myst-color-border, var(--jp-border-color2, var(--mw-gray-6)))"
+        "var(--mw-gray-6)"
     )
     assert vars_["--mw-color-border-strong"] == (
-        "var(--myst-color-border-strong, var(--jp-border-color1, var(--mw-gray-7)))"
+        "var(--mw-gray-7)"
     )
-    assert vars_["--mw-color-accent"] == "var(--myst-color-primary, var(--mw-accent-9))"
+    assert vars_["--mw-color-accent"] == "var(--mw-accent-9)"
     assert vars_["--mw-color-accent-hover"] == (
-        "var(--myst-color-primary-hover, var(--mw-accent-10))"
+        "var(--mw-accent-10)"
     )
     assert vars_["--mw-color-accent-soft"] == (
-        "var(--myst-color-active-bg, var(--mw-accent-a3))"
+        "var(--mw-accent-a3)"
     )
     assert vars_["--mw-color-code-bg"] == (
-        "var(--myst-color-bg-secondary, var(--jp-layout-color2, var(--mw-gray-3)))"
+        "var(--mw-gray-3)"
     )
-    assert vars_["--mw-color-positive"] == "var(--myst-color-success, var(--mw-green-11))"
-    assert vars_["--mw-color-negative"] == "var(--myst-color-danger, var(--mw-red-11))"
-    assert vars_["--mw-color-warning"] == "var(--myst-color-warning, var(--mw-amber-11))"
-    assert vars_["--mw-color-info"] == "var(--myst-color-info, var(--mw-blue-11))"
-    assert vars_["--mw-color-focus"] == "var(--myst-color-focus-ring, var(--mw-focus-8))"
+    assert vars_["--mw-color-positive"] == "var(--mw-green-11)"
+    assert vars_["--mw-color-negative"] == "var(--mw-red-11)"
+    assert vars_["--mw-color-warning"] == "var(--mw-amber-11)"
+    assert vars_["--mw-color-info"] == "var(--mw-blue-11)"
+    assert vars_["--mw-color-focus"] == "var(--mw-focus-8)"
 
 
 def test_dark_tokens_use_dark_scales():
@@ -200,5 +200,26 @@ def test_plain_widget_has_empty_theme_vars():
 def test_layout_can_carry_theme_for_future_cascade():
     col = Column(Slider(), theme=dark)
     assert col.theme_vars["--mw-color-text"] == (
-        "var(--myst-color-text, var(--jp-content-font-color1, var(--mw-gray-12)))"
+        "var(--mw-gray-12)"
     )
+
+
+def test_explicit_theme_values_never_reference_host_page_variables():
+    # An explicit theme must win over the page: no --myst-* / --jp-* indirection.
+    for theme in (light, dark, radix_theme(accent="green")):
+        for name, value in theme.to_vars().items():
+            assert "--myst-" not in value and "--jp-" not in value, name
+
+
+def test_theme_helpers_accept_theme_field_overrides():
+    from manywidgets.themes import dark_theme
+
+    vars_ = dark_theme(accent="green", color_accent="#0f766e", tokens={"--mw-panel-radius": "2px"}).to_vars()
+    assert vars_["--mw-color-accent"] == "#0f766e"
+    assert vars_["--mw-panel-radius"] == "2px"
+    assert vars_["--mw-color-mode"] == "dark"
+
+    import pytest
+
+    with pytest.raises(TypeError, match="color_acent"):
+        dark_theme(color_acent="#000")

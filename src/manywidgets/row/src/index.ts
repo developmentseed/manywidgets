@@ -1,14 +1,8 @@
-import type { RenderProps } from "@anywidget/types";
-import { renderChild, type RenderArgs } from "@manywidgets/core";
+import { mountChild, widget } from "@manywidgets/core";
 
-interface RowModel {
-  children: string[];
-  gap: string;
-  align: string;
-}
-
-async function render(args: RenderProps<RowModel>): Promise<() => void> {
-  const { model, el } = args;
+export default widget(async ({ model, el, host, cleanup }) => {
+  // theme=/style= on a container: the --mw-* vars are set on `el` and cascade
+  // to every child mounted below.
   const container = document.createElement("div");
   container.className = "manywidgets-row";
   el.appendChild(container);
@@ -32,20 +26,14 @@ async function render(args: RenderProps<RowModel>): Promise<() => void> {
       const cell = document.createElement("div");
       cell.className = "manywidgets-row__cell";
       container.appendChild(cell);
-      cleanups.push(await renderChild(args as unknown as RenderArgs, ref, cell));
+      cleanups.push(await mountChild({ model: model.model, host }, ref, cell));
     }
   }
 
   applyStyle();
   await build();
 
-  model.on("change:gap", applyStyle);
-  model.on("change:align", applyStyle);
-  model.on("change:children", () => {
-    void build();
-  });
-
-  return () => cleanups.forEach((d) => d());
-}
-
-export default { render };
+  model.on("gap align", applyStyle);
+  model.on("children", () => void build());
+  cleanup(() => cleanups.forEach((d) => d()));
+});

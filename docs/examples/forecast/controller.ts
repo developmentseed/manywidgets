@@ -1,4 +1,4 @@
-import { onChanges, safeSaveChanges, type AnyModel } from "@manywidgets/core";
+import { onChange, type AnyModel } from "@manywidgets/core";
 import { DAY, openForecast, readPoint, type Place } from "./data";
 import { createForecastMap, type ForecastMap } from "./map";
 import { DEFAULT_CONFIG, initialPlace, type ForecastConfig } from "./config";
@@ -50,7 +50,7 @@ export function createForecastController(model: AnyModel, view: ForecastView, co
 
   function set(name: string, value: unknown) {
     model.set(name, value);
-    safeSaveChanges(model);
+    model.save_changes?.();
   }
 
   function selectedDay() {
@@ -190,8 +190,13 @@ export function createForecastController(model: AnyModel, view: ForecastView, co
     }
   }
 
-  const unsubscribeSelection = onChanges(model, ["metric", "day_index"], update);
-  const unsubscribePlayback = onChanges(model, ["playing"], updatePlayback);
+  const offMetric = onChange(model, "metric", update);
+  const offDay = onChange(model, "day_index", update);
+  const unsubscribeSelection = (): void => {
+    offMetric();
+    offDay();
+  };
+  const unsubscribePlayback = onChange(model, "playing", updatePlayback);
   document.addEventListener("visibilitychange", resume);
 
   view.bind({

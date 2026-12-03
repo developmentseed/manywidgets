@@ -1,15 +1,7 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, onChanges } from "@manywidgets/core";
+import { widget } from "@manywidgets/core";
 import { marked } from "marked";
 
-interface TextModel {
-  value: string;
-  markdown: boolean;
-}
-
-function render({ model, el }: RenderProps<TextModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
-
+export default widget(({ model, el }) => {
   const container = document.createElement("div");
   container.className = "manywidgets-text";
   el.appendChild(container);
@@ -27,9 +19,5 @@ function render({ model, el }: RenderProps<TextModel>): () => void {
   }
 
   update();
-  onChanges(model, ["value", "markdown"], update);
-
-  return disposeTheme;
-}
-
-export default { render };
+  model.on("value markdown", update);
+});

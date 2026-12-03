@@ -44,9 +44,6 @@ def test_traits_synced():
         assert MapCompare.class_traits()[name].metadata.get("sync") is True
 
 
-def test_myst_child_traits():
-    assert MapCompare()._myst_child_traits == ["before", "after"]
-
 
 def test_auto_widget_id_prefix():
     assert MapCompare().widget_id.startswith("mapcompare_")

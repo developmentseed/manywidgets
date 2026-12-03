@@ -7,7 +7,7 @@
   cursor: var(--mw-cursor-button);
   background: var(--mw-color-accent);
   color: var(--mw-color-on-accent);
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   transition: background 0.15s ease, transform 0.1s ease;
   font-family: var(--mw-font-family);
 }

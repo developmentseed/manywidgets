@@ -1,5 +1,5 @@
 .manywidgets-text {
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   font-family: var(--mw-font-family);
   font-size: var(--mw-font-size-md);
   color: var(--mw-color-text);

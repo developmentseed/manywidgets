@@ -48,3 +48,29 @@ chart = Chart()
 kind = Dropdown(options=["line", "bar", "scatter"], value="line")
 jsdlink((kind, "value"), (chart, "chart_type"))
 ```
+
+## Extending
+
+`chart_options` is JSON, so it cannot hold JavaScript functions (tick
+formatters, tooltip callbacks, plugins). For those, subclass `Chart` and use
+its `configure(config, { model })` hook with
+[`extend()`](../guides/create-your-own-widget.md). It receives the complete
+Chart.js config (`{ type, data, options }`) just before the chart is created
+and before every update; change it in place or return a new one.
+
+```python
+import manywidgets as mw
+
+class KmChart(mw.Chart):
+    _esm = """
+    import { extend } from "manywidgets";
+    import Chart from "manywidgets:super";
+    export default extend(Chart, {
+      configure(config) {
+        config.options.scales.y.ticks.callback = (v) => v + " km";
+      },
+    });
+    """
+
+KmChart(series_data=[{"name": "run", "data": [[0, 0], [1, 5], [2, 9]]}])
+```

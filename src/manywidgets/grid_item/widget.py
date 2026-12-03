@@ -39,7 +39,6 @@ class GridItem(BaseWidget):
         "", help="Named grid-template-area; requires the parent Grid's template_areas."
     ).tag(sync=True)
 
-    _myst_child_traits = traitlets.List(["child"]).tag(sync=True)
 
     def __init__(self, child=None, **kwargs):
         if child is not None:

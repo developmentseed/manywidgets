@@ -47,8 +47,6 @@ class Fullscreen(BaseWidget):
         False, help="Whether the fullscreen overlay is open (settable from Python)."
     ).tag(sync=True)
 
-    # Marker for the static-export container hook: recurse into these children.
-    _myst_child_traits = traitlets.List(["child", "fullscreen"]).tag(sync=True)
 
     def __init__(self, child=None, fullscreen=None, **kwargs):
         if child is not None:

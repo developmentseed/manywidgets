@@ -2,7 +2,7 @@
   position: relative;
   width: 100%;
   height: 480px;
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   border: 1px solid var(--mw-color-border);
   border-radius: var(--mw-control-radius);
   overflow: hidden;

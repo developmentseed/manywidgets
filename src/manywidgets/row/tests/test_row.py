@@ -22,7 +22,6 @@ def test_children_kwarg_and_defaults():
 
 def test_marker_and_sync():
     r = Row()
-    assert r._myst_child_traits == ["children"]
     for name in ("children", "gap", "align", "widget_id"):
         assert r.trait_metadata(name, "sync") is True
 

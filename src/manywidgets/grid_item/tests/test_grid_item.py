@@ -23,7 +23,6 @@ def test_area_kwarg():
 
 def test_marker_and_sync():
     item = GridItem()
-    assert item._myst_child_traits == ["child"]
     for name in ("child", "col_span", "row_span", "area", "widget_id"):
         assert item.trait_metadata(name, "sync") is True
     assert item.trait_metadata("child", "to_json") is not None

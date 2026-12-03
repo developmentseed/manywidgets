@@ -1,7 +1,7 @@
 .manywidgets-numberdisplay {
   display: inline-block;
   padding: 12px 18px;
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   font-family: var(--mw-font-family);
 }
 

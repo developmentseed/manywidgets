@@ -22,7 +22,7 @@ import pathlib
 import traitlets
 
 # Sibling module in scripts/; sys.path[0] is this script's dir when run directly.
-from build_widget_docs import api_table, class_for, public_traits
+from build_widget_docs import api_table, class_for, css_parts, hooks, public_traits
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WIDGETS_SRC = ROOT / "src" / "manywidgets"
@@ -33,8 +33,9 @@ OUT = ROOT / "src" / "manywidgets" / "skill" / "references" / "widgets-api.md"
 GROUPS: list[tuple[str, list[str]]] = [
     ("Charts & displays", ["chart", "stat", "number_display", "text", "legend"]),
     ("Input controls", ["slider", "range_slider", "dropdown", "toggle", "button", "number_input"]),
+    ("Maps & tables", ["geo_map", "table"]),
     ("Layout containers", ["row", "column", "grid", "grid_item", "fullscreen"]),
-    ("Linking", ["binder"]),
+    ("Linking (deprecated: use `mw.link`, see usage.md)", ["binder"]),
     ("Lonboard interop", ["layer_toggle", "layer_filter", "filter_binder", "map_flyer", "map_compare"]),
 ]
 
@@ -61,6 +62,9 @@ def signature(name: str, cls) -> str:
     return f"{cls_name}({', '.join(required + defaulted)})"
 
 
+dirs: dict[str, pathlib.Path] = {}
+
+
 def discover() -> dict[str, object]:
     """dir name -> widget class, for every widget dir that imports."""
     found = {}
@@ -71,6 +75,7 @@ def discover() -> dict[str, object]:
             print(f"skip {name} (class not importable — is the [lonboard] extra installed?)")
             continue
         found[name] = cls
+        dirs[name] = doc_path.parent
     return found
 
 
@@ -96,6 +101,7 @@ def main() -> int:
         "Every widget is constructed with its traits as keyword arguments "
         "(e.g. `Slider(min=0, max=10, value=5)`). Layout containers (`Row`, "
         "`Column`, `Grid`) also accept children positionally: `Row(a, b)`.",
+        "Every widget also accepts `theme=` and `style={\"--mw-…\": …}` (see theming.md).",
         "Display a widget by leaving it as the last expression in a notebook cell.",
         "",
         "## Catalog",
@@ -140,6 +146,18 @@ def main() -> int:
                 lines.append("")
             lines.append(api_table(cls))
             lines.append("")
+            widget_dir = dirs[name]
+            published = hooks(widget_dir)
+            if published:
+                lines.append(
+                    "Hooks for `extend()` (see authoring.md): "
+                    + ", ".join(f"`{h}`" for h in published)
+                )
+                lines.append("")
+            parts = css_parts(widget_dir)
+            if parts:
+                lines.append("CSS classes: " + ", ".join(f"`.{c}`" for c in parts))
+                lines.append("")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines).rstrip() + "\n")

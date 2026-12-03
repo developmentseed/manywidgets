@@ -16,7 +16,6 @@ def test_flattens_list_args():
 def test_defaults_and_marker():
     c = Column()
     assert c.gap == "8px" and c.align == "stretch"
-    assert c._myst_child_traits == ["children"]
     for name in ("children", "gap", "align", "widget_id"):
         assert c.trait_metadata(name, "sync") is True
 

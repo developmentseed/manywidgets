@@ -98,6 +98,49 @@ def api_table(cls) -> str:
     return "\n".join(rows)
 
 
+# Class names a widget puts on its DOM: its stable "parts", safe to target from
+# CSS and tests. Collected from the widget's own sources so the list cannot drift.
+_PART_RE = re.compile(r"(?<![\w-])(manywidgets-[a-z][\w-]*|mc__[a-z][\w-]*|mwfs(?:__|--)[a-z][\w-]*)")
+# hook<Type>(ctx, "name") in a widget's JS: an extension point for extend().
+_HOOK_RE = re.compile(r"""\bhook(?:<[^>]*>)?\(\s*\w+\s*,\s*["'](\w+)["']""")
+# Classes the runtime adds to every widget's root; not specific to one widget.
+_SHARED_CLASSES = {"manywidgets-theme", "manywidgets-theme-defaults"}
+
+
+def _sources(widget_dir: pathlib.Path) -> str:
+    files = sorted((widget_dir / "src").glob("*.ts")) + [widget_dir / "style.css"]
+    return "\n".join(f.read_text() for f in files if f.exists())
+
+
+def css_parts(widget_dir: pathlib.Path) -> list[str]:
+    """The widget's CSS class names (root first, then elements, then modifiers)."""
+    found = set(_PART_RE.findall(_sources(widget_dir))) - _SHARED_CLASSES
+    found = {c for c in found if not c.endswith(("-", "_"))}
+    # A bare root class that only the CSS mentions is ANOTHER widget's root
+    # (e.g. Fullscreen sizing a `.manywidgets-chart` inside it): not ours.
+    own = "\n".join(f.read_text() for f in sorted((widget_dir / "src").glob("*.ts")))
+    found = {c for c in found if "__" in c or "--" in c or c in own}
+    return sorted(found, key=lambda c: (c.count("__"), "--" in c, c))
+
+
+def hooks(widget_dir: pathlib.Path) -> list[str]:
+    """Names of the hooks the widget publishes for ``extend()``."""
+    return sorted(set(_HOOK_RE.findall(_sources(widget_dir))))
+
+
+def styling_section(widget_dir: pathlib.Path) -> str:
+    parts = css_parts(widget_dir)
+    if not parts:
+        return ""
+    return (
+        "## Styling\n\n"
+        "Colours, fonts and spacing follow `theme=` / `style=` "
+        "(see the [theming guide](../guides/theming.md)). For anything else, these "
+        "class names are stable and safe to target from your own CSS:\n\n"
+        + ", ".join(f"`.{c}`" for c in parts)
+    )
+
+
 def build_cells(doc_md: str, cls):
     """Split doc.md into markdown/code cells; inject the API table."""
     cells = []
@@ -130,7 +173,12 @@ def main() -> int:
             print(f"skip {name} (class not importable — is the [lonboard] extra installed?)")
             continue
         nb = nbf.v4.new_notebook()
-        nb["cells"] = build_cells(doc_path.read_text(), cls)
+        doc_md = doc_path.read_text()
+        if "## Styling" not in doc_md:
+            section = styling_section(doc_path.parent)
+            if section:
+                doc_md = doc_md.rstrip() + "\n\n" + section + "\n"
+        nb["cells"] = build_cells(doc_md, cls)
         nb["metadata"] = {"kernelspec": KERNEL, "language_info": {"name": "python"}}
         out = DOCS_OUT / f"{name}.ipynb"
         nbf.write(nb, str(out))

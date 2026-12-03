@@ -4,7 +4,7 @@
   border: 1px solid var(--mw-color-border);
   border-radius: var(--mw-control-radius);
   background: var(--mw-color-surface);
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   font-family: var(--mw-font-family);
 }
 

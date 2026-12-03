@@ -1,15 +1,12 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, onChanges } from "@manywidgets/core";
+import { hook, widget } from "@manywidgets/core";
 
-interface StatModel {
-  label: string;
-  value: unknown;
-  unit: string;
-  delta: unknown;
-}
+/** Hook `format(value, { model })`: the text shown for `value`. Default: `String(value)`. */
+type FormatHook = (value: unknown, ctx: { model: unknown }) => unknown;
 
-function render({ model, el }: RenderProps<StatModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
+export default widget((ctx) => {
+  const { model, el, cleanup } = ctx;
+  // Published hook for subclasses (`extend(Stat, { format(value) { … } })`).
+  const format = hook<FormatHook>(ctx, "format") ?? ((value: unknown) => String(value));
 
   const card = document.createElement("div");
   card.className = "manywidgets-stat";
@@ -48,7 +45,7 @@ function render({ model, el }: RenderProps<StatModel>): () => void {
 
   function update(): void {
     labelEl.textContent = model.get("label");
-    valueEl.textContent = String(model.get("value"));
+    valueEl.textContent = String(format(model.get("value"), { model }));
     unitEl.textContent = model.get("unit");
 
     fit();
@@ -67,16 +64,11 @@ function render({ model, el }: RenderProps<StatModel>): () => void {
   }
 
   update();
-  onChanges(model, ["label", "value", "unit", "delta"], update);
+  model.on("label value unit delta", update);
 
   const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
   observer?.observe(el);
   document.fonts?.ready.then(fit);
 
-  return () => {
-    observer?.disconnect();
-    disposeTheme();
-  };
-}
-
-export default { render };
+  cleanup(() => observer?.disconnect());
+});

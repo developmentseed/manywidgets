@@ -21,7 +21,6 @@ def test_columns_kwarg():
 
 def test_marker_and_sync():
     g = Grid()
-    assert g._myst_child_traits == ["children"]
     for name in ("children", "columns", "gap", "widget_id"):
         assert g.trait_metadata(name, "sync") is True
 

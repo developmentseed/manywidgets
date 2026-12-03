@@ -2,6 +2,10 @@ import pytest
 
 from manywidgets import Binder, Chart, Slider
 
+# Binder is deprecated in favour of mw.link (see tests/test_link.py); these keep
+# its old constructor contract working.
+pytestmark = pytest.mark.filterwarnings("ignore:manywidgets.Binder is deprecated")
+
 
 def test_extracts_ids_from_instances():
     src, dst = Slider(), Chart()
@@ -21,6 +25,8 @@ def test_accepts_id_strings():
     b = Binder(source="slider_99", target="chart_99", target_field="title")
     assert b.source_widget_id == "slider_99"
     assert b.target_widget_id == "chart_99"
+    # unknown ids are handed to the browser as-is
+    assert b.source_ref == "slider_99" and b.target_ref == "chart_99"
 
 
 def test_requires_target_field():

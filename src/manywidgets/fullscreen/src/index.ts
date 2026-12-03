@@ -1,27 +1,11 @@
-import type { RenderProps } from "@anywidget/types";
-import {
-  applyThemeVars,
-  idOf,
-  type RenderArgs,
-  renderChild,
-  safeSaveChanges,
-} from "@manywidgets/core";
-
-interface FullscreenModel {
-  child: unknown;
-  fullscreen: unknown;
-  is_open: boolean;
-  widget_id: string;
-}
+import { type RenderArgs, mountChild, widget } from "@manywidgets/core";
 
 // Page-global claim flag so a bare `?fullscreen` / `?fullscreen=true` URL opens
 // only the FIRST Fullscreen widget that renders, not every one on the page.
 const URL_CLAIM = "__mw_fullscreen_url_claimed";
 
-async function render(args: RenderProps<FullscreenModel>): Promise<() => void> {
-  const { model, el } = args;
-  el.className = "manywidgets-fullscreen";
-  const disposeTheme = applyThemeVars(el, model);
+export default widget(async ({ model, el, host, cleanup }) => {
+  el.classList.add("manywidgets-fullscreen");
 
   const inlineWrap = document.createElement("div");
   inlineWrap.className = "mwfs__inline";
@@ -49,37 +33,26 @@ async function render(args: RenderProps<FullscreenModel>): Promise<() => void> {
 
   el.append(inlineWrap, overlay);
 
-  const disposeChild = model.get("child")
-    ? await renderChild(args as unknown as RenderArgs, model.get("child") as string, slot)
-    : (): void => {};
+  const args: RenderArgs = { model: model.model, host };
+  if (model.get("child")) cleanup(await mountChild(args, model.get("child"), slot));
 
   // Lazy, memoised mount of the alternate fullscreen layout: mounted on first
   // open, kept afterwards. The memoised promise means a fast open/close/open
   // can never double-mount.
-  let disposeAlt: (() => void) | null = null;
   let altMount: Promise<void> | null = null;
-  const hasAlt = (): boolean => !!idOf(model.get("fullscreen"));
+  const hasAlt = (): boolean => !!model.get("fullscreen");
   const ensureAlt = (): Promise<void> =>
-    (altMount ??= renderChild(
-      args as unknown as RenderArgs,
-      model.get("fullscreen") as string,
-      content,
-    ).then(
-      (d) => {
-        disposeAlt = d;
-      },
-      (err) => {
-        altMount = null; // let a later open retry instead of caching the failure
-        console.warn("[manywidgets:fullscreen] fullscreen layout failed to render:", err);
-      },
-    ));
+    (altMount ??= mountChild(args, model.get("fullscreen"), content).then(cleanup, (err: unknown) => {
+      altMount = null; // let a later open retry instead of caching the failure
+      console.warn("[manywidgets:fullscreen] fullscreen layout failed to render:", err);
+    }));
 
   const doc = el.ownerDocument;
   const win = doc.defaultView ?? window;
 
   // Deep-linking is static-export only: in a live kernel (JupyterLab, VS Code)
   // the page URL is the notebook's and must not be touched.
-  const isStatic = !!(args as unknown as RenderArgs).host;
+  const isStatic = !!host;
   const widgetId = String(model.get("widget_id") || "");
 
   const reflectUrl = (isOpen: boolean): void => {
@@ -88,19 +61,11 @@ async function render(args: RenderProps<FullscreenModel>): Promise<() => void> {
       const url = new URL(win.location.href);
       if (isOpen) url.searchParams.set("fullscreen", widgetId);
       else url.searchParams.delete("fullscreen");
-      const prevBase = doc.baseURI;
       // replaceState, not pushState: no history spam, no popstate handling.
+      // (Needs static-export plugin >= v0.3.2, which scopes its per-page widget
+      // registry by the URL without query/fragment; older versions lost the
+      // registry after this call.)
       win.history.replaceState(win.history.state, "", url.toString());
-      // The static-export host keys its per-page widget registry by
-      // document.baseURI, which replaceState just changed — alias the existing
-      // registry under the new key or every later child mount / cross-widget
-      // lookup on this page would start from an empty registry and time out.
-      const hosts = (globalThis as { __myst_anywidget_hosts?: Map<string, unknown> })
-        .__myst_anywidget_hosts;
-      const nextBase = doc.baseURI;
-      if (hosts && nextBase !== prevBase && hosts.has(prevBase) && !hosts.has(nextBase)) {
-        hosts.set(nextBase, hosts.get(prevBase));
-      }
     } catch {
       // Sandboxed iframes can forbid history access.
     }
@@ -150,12 +115,11 @@ async function render(args: RenderProps<FullscreenModel>): Promise<() => void> {
 
   function setOpen(value: boolean): void {
     model.set("is_open", value);
-    safeSaveChanges(model);
   }
 
   expandBtn.addEventListener("click", () => setOpen(true));
   closeBtn.addEventListener("click", () => setOpen(false));
-  model.on("change:is_open", sync);
+  model.on("is_open", sync);
   sync(); // honour is_open=True at construction time (no URL write)
   reflectReady = true;
 
@@ -181,14 +145,8 @@ async function render(args: RenderProps<FullscreenModel>): Promise<() => void> {
     }
   }
 
-  return () => {
+  cleanup(() => {
     doc.removeEventListener("keydown", onKeydown);
-    model.off("change:is_open", sync);
-    disposeTheme();
-    disposeChild();
-    disposeAlt?.();
     overlay.remove();
-  };
-}
-
-export default { render };
+  });
+});

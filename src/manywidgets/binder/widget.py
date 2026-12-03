@@ -1,60 +1,73 @@
-"""Binder — a tiny widget that wires one widget's trait to another's, in JS.
+"""Binder — deprecated; use :func:`manywidgets.link`.
 
-The cleaned-up successor to the ``widget_binder`` experiment. ``jslink`` /
-``jsdlink`` is the canonical way to link manywidgets (see the linking guide);
-``Binder`` covers the cases jslink can't express:
+``Binder`` was the first way to link widgets with a transform or a nested
+target. :func:`manywidgets.link` replaces it::
 
-* a linear transform on the value (``multiplier`` / ``offset``), and
-* writing a **nested / dotted-path** target (e.g. lonboard ``view_state.zoom``),
-  which is merged into the parent dict so listeners see one coherent update.
+    Binder(source=slider, target=chart, target_field="height",
+           multiplier=100, offset=200)
+    # becomes
+    mw.link((slider, "value"), (chart, "height"), js="v * 100 + 200")
 
-For ergonomics it accepts widget **instances** and reads their ``widget_id``::
-
-    Binder(source=slider, source_field="value",
-           target=chart, target_field="x_max",
-           multiplier=1000)
-
-It works in a live kernel and in static export — the JS side resolves both
-widgets through ``@manywidgets/core``'s ``resolveModel`` (which handles the
-multi-proxy / late-registration hazards).
+``Binder`` still works (it is a thin wrapper over the same browser code) and
+emits a ``DeprecationWarning``. It will be removed two minor versions after the
+release that introduced ``mw.link``.
 """
 
 from __future__ import annotations
 
+import warnings
+
 import traitlets
+from ipywidgets import Widget
 
-from .._base import BaseWidget, asset
+from .._base import find_widget
+from ..linker.widget import Link, _links
 
 
-def _id_of(widget_or_id):
-    """Accept a widget instance (read its ``widget_id``) or a raw id string."""
+def _resolve(widget_or_id):
+    """Return ``(widget | None, widget_id, ref)`` for a widget instance or an id string.
+
+    The browser only knows widgets by their *model* id, so an id string is
+    turned back into the widget whenever it can be found: by ``widget_id``, or
+    as a model id. An unknown string is passed through for the browser to try
+    (a static export can resolve a ``widget_id`` itself).
+    """
     if widget_or_id is None:
-        return ""
+        return None, "", ""
+    if isinstance(widget_or_id, Widget):
+        return widget_or_id, getattr(widget_or_id, "widget_id", "") or "", ""
     if isinstance(widget_or_id, str):
-        return widget_or_id
-    wid = getattr(widget_or_id, "widget_id", None)
-    if not wid:
-        raise TypeError(
-            f"{widget_or_id!r} has no 'widget_id'; pass a manywidgets widget "
-            "instance or an explicit id string."
-        )
-    return wid
+        found = find_widget(widget_or_id)
+        if found is None:
+            try:
+                from ipywidgets.widgets.widget import _instances
+
+                found = _instances.get(widget_or_id)
+            except Exception:  # pragma: no cover - private ipywidgets API moved
+                found = None
+        if found is not None:
+            return found, getattr(found, "widget_id", "") or widget_or_id, ""
+        return None, widget_or_id, widget_or_id
+    raise TypeError(
+        f"{widget_or_id!r} is not a widget; pass a widget instance or an explicit id string."
+    )
 
 
-class Binder(BaseWidget):
-    """Link a source widget's trait to a target widget's trait, in the browser."""
+def _number(value: float) -> str:
+    return repr(int(value)) if float(value).is_integer() else repr(float(value))
 
-    _esm = asset(__file__, "dist", "widget.js")
+
+class Binder(Link):
+    """Deprecated: use :func:`manywidgets.link`.
+
+    Link a source widget's trait to a target widget's trait, in the browser,
+    with an optional linear transform (``multiplier`` / ``offset``).
+    """
 
     source_widget_id = traitlets.Unicode("", help="widget_id of the source widget.").tag(sync=True)
-    source_field = traitlets.Unicode("value", help="Source trait to read.").tag(sync=True)
     target_widget_id = traitlets.Unicode("", help="widget_id of the target widget.").tag(sync=True)
-    target_field = traitlets.Unicode(
-        "", help="Target trait/dotted-path to write (e.g. 'view_state.zoom')."
-    ).tag(sync=True)
     multiplier = traitlets.Float(1.0, help="Linear transform multiplier.").tag(sync=True)
     offset = traitlets.Float(0.0, help="Linear transform offset.").tag(sync=True)
-    label = traitlets.Unicode("", help="Optional status label.").tag(sync=True)
 
     def __init__(
         self,
@@ -67,15 +80,36 @@ class Binder(BaseWidget):
         offset=0.0,
         **kwargs,
     ):
-        if source is not None and "source_widget_id" not in kwargs:
-            kwargs["source_widget_id"] = _id_of(source)
-        if target is not None and "target_widget_id" not in kwargs:
-            kwargs["target_widget_id"] = _id_of(target)
-        kwargs.setdefault("source_field", source_field)
-        if target_field is not None:
-            kwargs.setdefault("target_field", target_field)
-        kwargs.setdefault("multiplier", multiplier)
-        kwargs.setdefault("offset", offset)
-        super().__init__(**kwargs)
+        warnings.warn(
+            "manywidgets.Binder is deprecated; use manywidgets.link((source, 'field'), "
+            "(target, 'field.or.path'), js='v * 2') instead (mw.link). "
+            "Binder will be removed in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        source = kwargs.pop("source_widget_id", source)
+        target = kwargs.pop("target_widget_id", target)
+        src, src_id, src_ref = _resolve(source)
+        dst, dst_id, dst_ref = _resolve(target)
+
+        if "js" not in kwargs and (multiplier != 1.0 or offset != 0.0):
+            # The old behaviour: numbers are scaled, anything else passes through.
+            kwargs["js"] = (
+                f'typeof v === "number" ? v * {_number(multiplier)} + {_number(offset)} : v'
+            )
+        super().__init__(
+            source=src,
+            target=dst,
+            source_ref=src_ref,
+            target_ref=dst_ref,
+            source_widget_id=src_id,
+            target_widget_id=dst_id,
+            source_field=source_field,
+            target_field=target_field or "",
+            multiplier=multiplier,
+            offset=offset,
+            **kwargs,
+        )
         if not self.target_field:
             raise ValueError("Binder requires a 'target_field'.")
+        _links.append(self)

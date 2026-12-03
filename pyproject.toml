@@ -29,6 +29,8 @@ numpy = ["numpy"]
 # GeoMap corner helpers that reproject (corners_from_bounds/_coords with a crs).
 geo = ["numpy", "pyproj>=3"]
 dev = [
+    # Hot reload of file-based widgets (mw.dev() / ANYWIDGET_HMR=1).
+    "watchfiles",
     "pytest>=8",
     "numpy",
     "nbformat",
@@ -55,11 +57,14 @@ exclude = ["src/manywidgets/**/tests/**"]
 artifacts = [
     "src/manywidgets/**/dist/widget.js",
     "src/manywidgets/**/style.css",
+    # The JS runtime that `import { … } from "manywidgets"` resolves to.
+    "src/manywidgets/_runtime/dist/runtime.js",
 ]
 
 [tool.hatch.build.targets.sdist]
 artifacts = [
     "src/manywidgets/**/dist/widget.js",
+    "src/manywidgets/_runtime/dist/runtime.js",
 ]
 include = [
     "src/manywidgets",
@@ -76,7 +81,7 @@ include = [
 dependencies = ["hatch-jupyter-builder>=0.9"]
 build-function = "hatch_jupyter_builder.npm_builder"
 ensured-targets = [
-    "src/manywidgets/binder/dist/widget.js",
+    "src/manywidgets/_runtime/dist/runtime.js",
     "src/manywidgets/button/dist/widget.js",
     "src/manywidgets/chart/dist/widget.js",
     "src/manywidgets/column/dist/widget.js",
@@ -84,7 +89,9 @@ ensured-targets = [
     "src/manywidgets/fullscreen/dist/widget.js",
     "src/manywidgets/geo_map/dist/widget.js",
     "src/manywidgets/grid/dist/widget.js",
+    "src/manywidgets/grid_item/dist/widget.js",
     "src/manywidgets/legend/dist/widget.js",
+    "src/manywidgets/linker/dist/widget.js",
     "src/manywidgets/lonboard/filter_binder/dist/widget.js",
     "src/manywidgets/lonboard/layer_filter/dist/widget.js",
     "src/manywidgets/lonboard/layer_toggle/dist/widget.js",
@@ -101,7 +108,7 @@ ensured-targets = [
     "src/manywidgets/toggle/dist/widget.js",
 ]
 skip-if-exists = [
-    "src/manywidgets/binder/dist/widget.js",
+    "src/manywidgets/_runtime/dist/runtime.js",
     "src/manywidgets/button/dist/widget.js",
     "src/manywidgets/chart/dist/widget.js",
     "src/manywidgets/column/dist/widget.js",
@@ -109,7 +116,9 @@ skip-if-exists = [
     "src/manywidgets/fullscreen/dist/widget.js",
     "src/manywidgets/geo_map/dist/widget.js",
     "src/manywidgets/grid/dist/widget.js",
+    "src/manywidgets/grid_item/dist/widget.js",
     "src/manywidgets/legend/dist/widget.js",
+    "src/manywidgets/linker/dist/widget.js",
     "src/manywidgets/lonboard/filter_binder/dist/widget.js",
     "src/manywidgets/lonboard/layer_filter/dist/widget.js",
     "src/manywidgets/lonboard/layer_toggle/dist/widget.js",

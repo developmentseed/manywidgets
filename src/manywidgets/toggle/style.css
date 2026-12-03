@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   cursor: var(--mw-cursor-button);
   font-family: var(--mw-font-family);
   user-select: none;
@@ -33,7 +33,7 @@
   width: var(--mw-toggle-thumb-size);
   height: var(--mw-toggle-thumb-size);
   border-radius: var(--mw-radius-thumb);
-  background: var(--mw-color-surface);
+  background: var(--mw-toggle-thumb-color, #ffffff);
   transition: transform 0.2s ease;
   box-shadow: var(--mw-shadow-1);
 }

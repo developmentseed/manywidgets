@@ -1,77 +1,56 @@
-import type { RenderProps } from "@anywidget/types";
-import { asNumber, idOf, type ModelHandle, resolveModel } from "@manywidgets/core";
+import { type RenderContext, type WidgetHandle, asNumber, setByPath, widget } from "@manywidgets/core";
 
-interface FilterBinderModel {
-  source: unknown;
-  layer: unknown;
-  low_field: string;
-  high_field: string;
-  filter_field: string;
-  label: string;
-}
+type Model = RenderContext["model"];
 
-const POLL_MS = 100;
-const MAX_RUN_MS = 30 * 60 * 1000;
+const fields = (model: Model) => ({
+  low: String(model.get("low_field") || "low"),
+  high: String(model.get("high_field") || "high"),
+  filter: String(model.get("filter_field") || "filter_range"),
+});
 
-async function render({ model, el }: RenderProps<FilterBinderModel>): Promise<void> {
-  el.className = "manywidgets-filterbinder";
-  el.style.cssText =
-    "font:12px/1.4 ui-monospace,SFMono-Regular,monospace;color:#24292e;" +
-    "padding:6px 10px;border:1px solid #e1e4e8;border-radius:6px;" +
-    "background:#f6f8fa;max-width:fit-content;margin:6px 0;";
-  const status = document.createElement("div");
-  el.appendChild(status);
+const range = (source: WidgetHandle, model: Model): [number, number] => {
+  const { low, high } = fields(model);
+  return [asNumber(source.get(low)), asNumber(source.get(high))];
+};
 
-  const lowField = model.get("low_field") || "low";
-  const highField = model.get("high_field") || "high";
-  const filterField = model.get("filter_field") || "filter_range";
-  const label = model.get("label") || `${lowField}/${highField} → ${filterField}`;
-  status.textContent = `🔗 filter: connecting…  (${label})`;
+export default widget({
+  // The binding lives here, so it works whether or not the widget is displayed.
+  async initialize({ model }) {
+    const source = await model.widget("source");
+    const layers: WidgetHandle[] = (await model.widgets("layer")).filter(Boolean);
+    if (!source) return;
+    const { low, high, filter } = fields(model);
+    const apply = (): void => {
+      for (const layer of layers) {
+        setByPath(layer.model, filter, range(source, model));
+        layer.model.save_changes?.();
+      }
+    };
+    source.on(`${low} ${high}`, apply);
+    apply();
+  },
 
-  // `layer` may be a single widget-ref or a list of them; resolve all of them.
-  const rawLayer = model.get("layer");
-  const layerRefs: unknown[] = Array.isArray(rawLayer) ? rawLayer : [rawLayer];
+  // Optional: a one-line status, shown when the widget is displayed.
+  async render({ model, el }) {
+    const status = document.createElement("div");
+    status.className = "manywidgets-filterbinder mw-status";
+    el.appendChild(status);
+    const show = (): void => {
+      status.style.display = model.get("show_status") === false ? "none" : "";
+    };
+    show();
+    model.on("show_status", show);
 
-  let source: ModelHandle;
-  let layers: ModelHandle[];
-  try {
-    [source, layers] = await Promise.all([
-      resolveModel(model, idOf(model.get("source"))),
-      Promise.all(layerRefs.map((ref) => resolveModel(model, idOf(ref)))),
-    ]);
-  } catch (err) {
-    status.textContent = `❌ filter: ${(err as Error).message}`;
-    return;
-  }
-
-  let lastKey = "";
-  const apply = (): void => {
-    const low = asNumber(source.get(lowField));
-    const high = asNumber(source.get(highField));
-    const key = `${low}:${high}:${layers.map((l) => l.models.length).join(",")}`;
-    if (key === lastKey) return;
-    lastKey = key;
-    for (const layer of layers) {
-      layer.setByPath(filterField, [low, high]);
-      layer.save();
-    }
-    status.textContent = `✅ ${label}: [${low}, ${high}]`;
-  };
-
-  source.on(lowField, apply);
-  source.on(highField, apply);
-  apply();
-
-  const stopAt = Date.now() + MAX_RUN_MS;
-  const loop = (): void => {
-    try {
-      apply();
-    } catch (err) {
-      console.warn("[manywidgets:filter-binder] tick error", err);
-    }
-    if (Date.now() < stopAt) setTimeout(loop, POLL_MS);
-  };
-  setTimeout(loop, POLL_MS);
-}
-
-export default { render };
+    const { low, high, filter } = fields(model);
+    const label = String(model.get("label") || `${low}/${high} → ${filter}`);
+    status.textContent = `filter: connecting… ${label}`;
+    const source = await model.widget("source");
+    if (!source) throw new Error("FilterBinder has no source");
+    const draw = (): void => {
+      status.dataset.state = "ok";
+      status.textContent = `filter: ${label} [${range(source, model).join(", ")}]`;
+    };
+    source.on(`${low} ${high}`, draw);
+    draw();
+  },
+});
