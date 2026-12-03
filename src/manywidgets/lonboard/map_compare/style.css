@@ -1,14 +1,14 @@
 .manywidgets-mapcompare {
   display: block;
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
 }
 
 .manywidgets-mapcompare__container {
   position: relative;
   width: 100%;
   overflow: hidden;
-  border-radius: 6px;
-  background: #e9edf0;
+  border-radius: var(--mw-radius-3, 6px);
+  background: var(--mw-color-surface-elevated, #e9edf0);
   touch-action: none;
 }
 
@@ -25,15 +25,6 @@
 }
 .manywidgets-mapcompare .mc__map--top {
   z-index: 2;
-}
-
-/* lonboard's map element is sized by its own height trait (default ~500px);
-   force it (and its canvas) to fill our absolutely-positioned cell instead. */
-.manywidgets-mapcompare .mc__map > *,
-.manywidgets-mapcompare .mc__map .lonboard,
-.manywidgets-mapcompare .mc__map canvas {
-  width: 100% !important;
-  height: 100% !important;
 }
 
 /* Vertical divider (default): a thin full-height bar with a round grabber. */

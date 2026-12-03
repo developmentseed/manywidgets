@@ -39,3 +39,18 @@ Column(legend, m)
 ## API
 
 {api-table}
+
+## Without the checkboxes
+
+The layer follows `value` (the list of enabled categories) whether or not the
+legend is displayed, so another widget can drive the filter (static export:
+plugin v0.4.0 or later):
+
+```python
+import manywidgets as mw
+
+depth = mw.Dropdown(label="Depth", options=[["All", "all"], ["Deep only", "deep"]], value="all")
+flt = LayerFilter(layer, categories=[0, 1, 2, 3])          # not displayed
+mw.link((depth, "value"), (flt, "value"), js="v === 'deep' ? [2, 3] : [0, 1, 2, 3]")
+mw.Column(depth, m)
+```

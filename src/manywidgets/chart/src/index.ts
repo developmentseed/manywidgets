@@ -1,5 +1,4 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, observeHostColorMode, onChange, onChanges, safeSaveChanges } from "@manywidgets/core";
+import { hook, widget } from "@manywidgets/core";
 import Chart from "chart.js/auto";
 import { readChartTheme, type ChartTheme } from "./theme";
 
@@ -12,30 +11,6 @@ interface Series {
   tension?: number;
   pointRadius?: number;
   borderWidth?: number;
-}
-
-interface PointEvent {
-  series: number;
-  index: number;
-  x: unknown;
-  y: unknown;
-  label: string;
-}
-
-interface ChartModel {
-  chart_type: string;
-  series_data: Series[];
-  chart_options: Record<string, unknown>;
-  width: number;
-  height: number;
-  title: string;
-  x_label: string;
-  y_label: string;
-  animation_enabled: boolean;
-  tooltips_enabled: boolean;
-  legend_enabled: boolean;
-  clicked_point: PointEvent | Record<string, never>;
-  hover_point: PointEvent | Record<string, never>;
 }
 
 function formatSeriesData(seriesData: Series[], defaultType: string, palette: string[]) {
@@ -78,8 +53,24 @@ function formatSeriesData(seriesData: Series[], defaultType: string, palette: st
   });
 }
 
-function render({ model, el }: RenderProps<ChartModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
+/**
+ * Hook `configure(config, { model })`: receives the complete Chart.js config
+ * (`{ type, data, options }`) just before the chart is created or updated.
+ * Change it in place (or return a new one). This is where real JS callbacks
+ * go (tick formatters, tooltip callbacks, plugins), which `chart_options`
+ * cannot carry because it is JSON.
+ */
+type ConfigureHook = (config: ChartConfig, ctx: { model: unknown }) => ChartConfig | void;
+interface ChartConfig {
+  type: string;
+  data: { datasets: Array<Record<string, unknown>> };
+  options: Record<string, unknown>;
+}
+
+export default widget((ctx) => {
+  const { model, el, theme, cleanup } = ctx;
+  // Published hook for subclasses (`extend(Chart, { configure(config) { … } })`).
+  const configure = hook<ConfigureHook>(ctx, "configure");
 
   const container = document.createElement("div");
   container.className = "manywidgets-chart";
@@ -106,7 +97,6 @@ function render({ model, el }: RenderProps<ChartModel>): () => void {
         y: point.y,
         label: String(dataset.label ?? ""),
       });
-      safeSaveChanges(model);
     };
 
   function buildOptions(theme: ChartTheme): Record<string, unknown> {
@@ -172,16 +162,20 @@ function render({ model, el }: RenderProps<ChartModel>): () => void {
     return options;
   }
 
+  function config(): ChartConfig {
+    const chartTheme = readChartTheme(el);
+    const type = model.get("chart_type") || "line";
+    const base: ChartConfig = {
+      type,
+      data: { datasets: formatSeriesData(model.get("series_data"), type, chartTheme.palette) },
+      options: buildOptions(chartTheme),
+    };
+    return configure?.(base, { model }) ?? base;
+  }
+
   function build(): void {
     chart?.destroy();
-    const theme = readChartTheme(el);
-    chart = new Chart(canvas, {
-      type: (model.get("chart_type") || "line") as never,
-      data: {
-        datasets: formatSeriesData(model.get("series_data"), model.get("chart_type"), theme.palette) as never,
-      },
-      options: buildOptions(theme) as never,
-    });
+    chart = new Chart(canvas, config() as never);
   }
 
   function createOrUpdate(): void {
@@ -189,52 +183,29 @@ function render({ model, el }: RenderProps<ChartModel>): () => void {
       build();
       return;
     }
-    const theme = readChartTheme(el);
-    chart.data = {
-      datasets: formatSeriesData(model.get("series_data"), model.get("chart_type"), theme.palette) as never,
-    };
-    chart.options = buildOptions(theme) as never;
+    const next = config();
+    chart.data = next.data as never;
+    chart.options = next.options as never;
     chart.update();
   }
 
   if ((model.get("series_data") || []).length > 0) build();
 
-  // NOTE: register one listener per trait — the static-export model emitter does
-  // not support space-separated event names (see core's onChanges docstring).
-  onChanges(
-    model,
-    [
-      "series_data",
-      "chart_options",
-      "animation_enabled",
-      "tooltips_enabled",
-      "legend_enabled",
-      "title",
-      "x_label",
-      "y_label",
-    ],
+  model.on(
+    "series_data chart_options animation_enabled tooltips_enabled legend_enabled title x_label y_label",
     createOrUpdate,
   );
 
   // Switching the default series type requires a fresh chart — Chart.js won't
   // re-type existing datasets via update().
-  onChanges(model, ["chart_type"], build);
+  model.on("chart_type", build);
 
-  onChanges(model, ["width", "height"], () => {
+  model.on("width height", () => {
     container.style.width = `${model.get("width")}px`;
     container.style.height = `${model.get("height")}px`;
     chart?.resize();
   });
 
-  const offThemeChange = onChange(model, "theme_vars", createOrUpdate);
-  const offHostColorMode = observeHostColorMode(el, createOrUpdate);
-
-  return () => {
-    chart?.destroy();
-    offThemeChange();
-    offHostColorMode();
-    disposeTheme();
-  };
-}
-
-export default { render };
+  theme.on(createOrUpdate); // theme=/style= changes and the page's light/dark mode
+  cleanup(() => chart?.destroy());
+});

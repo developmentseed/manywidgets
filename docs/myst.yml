@@ -18,8 +18,11 @@ project:
   # The static-export plugin is referenced by release URL only — manywidgets has
   # NO code dependency on it. (CI may pre-download this to docs/plugin.mjs and
   # reference it locally; see .github/workflows/deploy.yml.)
+  # TODO at release: move this pin to v0.4.0 (the minimum this manywidgets
+  # version needs; see UPGRADING.md). Until v0.4.0 is published the site builds
+  # with v0.3.2, where links and controllers that are not displayed do not run.
   plugins:
-    - https://github.com/developmentseed/myst-anywidget-static-export/releases/download/v0.3.1/plugin.mjs
+    - https://github.com/developmentseed/myst-anywidget-static-export/releases/download/v0.3.2/plugin.mjs
   toc:
     - file: index.md
     - title: Widgets
@@ -59,8 +62,10 @@ project:
       children:
         - file: guides/linking.md
         - file: guides/create-your-own-widget.md
+        - file: guides/theming.md
         - file: guides/static-export.md
         - file: guides/lonboard.md
+        - file: guides/contributing-a-widget.md
     - title: Examples
       children:
         - file: examples/demo.ipynb

@@ -59,7 +59,6 @@ class Grid(BaseWidget):
         "", help="Optional CSS height (e.g. \"600px\", \"100vh\")."
     ).tag(sync=True)
 
-    _myst_child_traits = traitlets.List(["children"]).tag(sync=True)
 
     def __init__(self, *children, **kwargs):
         if children:

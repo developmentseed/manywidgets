@@ -13,7 +13,7 @@ are two complementary tools.
 For a plain pass-through link — "when A's trait changes, set B's trait to the
 same value" — use `ipywidgets`'s browser-side links. They run entirely in the
 browser (no kernel round-trip), so they work both live and statically. The
-static-export plugin lifts these links into its host registry automatically.
+static-export plugin carries these links over to the exported page automatically.
 
 ```python
 from ipywidgets import jslink, jsdlink
@@ -33,51 +33,69 @@ jsdlink((slider, "value"), (chart, "height"))
 
 Use this whenever the two traits should hold the **same value**.
 
-## 2. `Binder` (transforms & nested paths)
+## 2. `mw.link` (transforms & nested paths)
 
 When the link needs a **transform** or has to write a **nested / dotted-path**
-target, jslink can't express it. `Binder` covers those cases. It computes
-`target = source * multiplier + offset` and writes the result to the target
-field — including a dotted path like `"view_state.zoom"`, which is merged into
-the parent dict.
+target, jslink can't express it. `mw.link` covers those cases. It takes the same
+`(widget, "field")` pairs as `jsdlink`:
 
 ```python
-from manywidgets import Binder, Chart, Slider
+import manywidgets as mw
 
-slider = Slider(label="Scale", min=1, max=10, value=3)
-chart = Chart(title="Bound chart")
+slider = mw.Slider(label="Scale", min=1, max=10, value=3)
+chart = mw.Chart(title="Linked chart")
 
-Binder(
-    source=slider, source_field="value",
-    target=chart, target_field="height",
-    multiplier=100, offset=100,   # height = value*100 + 100
-)
+# a transform: a JavaScript expression in `v`, the source value
+mw.link((slider, "value"), (chart, "height"), js="v * 100 + 100")
 ```
 
-`Binder` accepts widget **instances** (it reads their `widget_id`) or explicit
-id strings. Traits: `source_widget_id`, `source_field`, `target_widget_id`,
-`target_field`, `multiplier`, `offset`, `label`.
+- `js` runs in the browser, so the link works live and in a static export.
+- The link does **not** need to be displayed, and you do not need to keep the
+  return value.
+- Either endpoint can be any ipywidgets or anywidget widget.
+- With no `js` and plain field names, `mw.link` is exactly `jsdlink`
+  (`both=True` gives `jslink`).
 
 ### Dotted-path targets
 
 ```python
 # write into a nested dict key (e.g. a lonboard map's view state)
-Binder(source=zoom_slider, target=some_map, target_field="view_state.zoom")
+mw.link((zoom_slider, "value"), (some_map, "view_state.zoom"))
 ```
 
-The binder reads the current `view_state`, merges the new `zoom`, and writes the
+The link reads the current `view_state`, merges the new `zoom`, and writes the
 whole object back so listeners see a single coherent update.
+
+### Static export
+
+In a static export, a link made with `js=` or a dotted path that is **not
+displayed** needs `myst-anywidget-static-export` v0.4.0 or later (run
+`manywidgets doctor` to check your `myst.yml`). With an older plugin, display
+the link object (`display(mw.link(...))`) so it is exported with the page.
+
+### `Binder` (deprecated)
+
+`Binder(source=a, target=b, target_field="height", multiplier=100, offset=100)`
+is the older spelling of
+`mw.link((a, "value"), (b, "height"), js="v * 100 + 100")`. It still works (live
+and static) and emits a `DeprecationWarning`. Earlier versions of `Binder` did
+not work in a live kernel; that is fixed.
+
+## From a widget's own JS
+
+A link copies or transforms one value. When a connection needs more than that
+(several inputs, a message instead of a trait, drawing one widget inside
+another), write a small widget and reach the others with `model.widget(...)`:
+see [Reaching other widgets from JS](#reaching-other-widgets).
+The lonboard controls (`LayerToggle`, `FilterBinder`, …) are built this way,
+and like `mw.link` they work without being displayed.
 
 ## Which one?
 
 | Need | Use |
 |---|---|
-| Same value, A → B | `jsdlink` |
-| Same value, A ↔ B | `jslink` |
-| Scaled / offset value | `Binder` (`multiplier`/`offset`) |
-| Write a nested dict key | `Binder` (dotted `target_field`) |
-
-Both approaches work in a live kernel and in static export. Under the hood
-`Binder` resolves the other widgets through `@manywidgets/core`'s `resolveModel`,
-which handles the static-export hazards (a model id can map to several proxies;
-a widget's wrapper may register late).
+| Same value, A → B | `jsdlink` (or `mw.link`) |
+| Same value, A ↔ B | `jslink` (or `mw.link(..., both=True)`) |
+| Computed value | `mw.link(..., js="v * 100")` |
+| Write a nested dict key | `mw.link` with a dotted target |
+| Several inputs, messages, custom logic | a widget of your own with `model.widget(...)` |

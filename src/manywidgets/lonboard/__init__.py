@@ -3,8 +3,9 @@
 Optional subpackage: install with ``pip install "manywidgets[lonboard]"``. These are
 control-plane widgets — they reference a lonboard ``Map``/layer and mutate its traits
 (``visible``, ``filter_range``, ``filter_categories``); they don't render the map
-themselves. They work live and in static export (no kernel) via
-``@manywidgets/core``'s ``resolveModel`` (which fans writes out to every layer proxy).
+themselves. They work live and in static export (no kernel). ``LayerToggle``,
+``LayerFilter`` and ``FilterBinder`` do their work when the model is created in
+the browser, so they do not have to be displayed (static export: plugin v0.4.0+).
 """
 
 try:

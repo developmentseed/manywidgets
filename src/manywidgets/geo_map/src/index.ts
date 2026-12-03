@@ -1,14 +1,7 @@
-import type { RenderProps } from "@anywidget/types";
 import maplibregl from "maplibre-gl";
 import type { ImageSource, Map as MlMap, MapMouseEvent, StyleSpecification } from "maplibre-gl";
 import maplibreCss from "maplibre-gl/dist/maplibre-gl.css";
-import {
-  applyThemeVars,
-  detectHostColorMode,
-  ensureShadowCss,
-  observeHostColorMode,
-  safeSaveChanges,
-} from "@manywidgets/core";
+import { detectHostColorMode, ensureShadowCss, hook, widget } from "@manywidgets/core";
 
 import { buildControls, type ControlsHandle } from "./controls";
 import { cornersBounds, geometryBounds, featureCollectionBounds, isVisible, layerOpacity, toFeatureCollection, DEFAULT_STYLE } from "./layers";
@@ -19,19 +12,6 @@ export interface ViewState {
   longitude: number;
   latitude: number;
   zoom: number;
-}
-
-interface GeoMapModel {
-  basemap: string;
-  height: string;
-  view_state: ViewState;
-  fit_bounds: [number, number, number, number] | null;
-  layers: LayerSpec[];
-  layer_state: LayerStates;
-  selected: string;
-  hovered: string;
-  controls: boolean;
-  zoom_to_selected: boolean;
 }
 
 type Bounds = [number, number, number, number];
@@ -66,8 +46,17 @@ function resolveBasemap(name: string, el: HTMLElement): string | StyleSpecificat
 
 const SRC = (id: string) => `mw-${id}`;
 
-function render({ model, el }: RenderProps<GeoMapModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
+/**
+ * Hook `onMap(map, { model, el })`: called once with the MapLibre `Map` when it
+ * has loaded, for anything the traits do not cover (extra controls, sources,
+ * layers, event handlers). May return a cleanup function.
+ */
+type OnMapHook = (map: MlMap, ctx: { model: unknown; el: HTMLElement }) => void | (() => void);
+
+export default widget((ctx) => {
+  const { model, el, theme, cleanup } = ctx;
+  // Published hook for subclasses (`extend(GeoMap, { onMap(map) { … } })`).
+  const onMap = hook<OnMapHook>(ctx, "onMap");
   ensureShadowCss(el, maplibreCss, "maplibre-gl");
 
   const container = document.createElement("div");
@@ -252,7 +241,6 @@ function render({ model, el }: RenderProps<GeoMapModel>): () => void {
     const id = String(f.id ?? (f.properties as Record<string, unknown> | null)?.__mw_id ?? "");
     if (id === model.get("selected")) return;
     model.set("selected", id);
-    safeSaveChanges(model);
   }
 
   let currentHover = "";
@@ -267,7 +255,6 @@ function render({ model, el }: RenderProps<GeoMapModel>): () => void {
       setFeatureStateAll(id, { hover: true });
       if (model.get("hovered") !== id) {
         model.set("hovered", id);
-        safeSaveChanges(model);
       }
     }
     const props = (f.properties ?? {}) as Record<string, unknown>;
@@ -285,7 +272,6 @@ function render({ model, el }: RenderProps<GeoMapModel>): () => void {
     popup.remove();
     if (model.get("hovered")) {
       model.set("hovered", "");
-      safeSaveChanges(model);
     }
   }
 
@@ -359,7 +345,6 @@ function render({ model, el }: RenderProps<GeoMapModel>): () => void {
     const vs: ViewState = { longitude: round(c.lng, 5), latitude: round(c.lat, 5), zoom: round(map.getZoom(), 2) };
     syncingView = true;
     model.set("view_state", vs);
-    safeSaveChanges(model);
     syncingView = false;
   });
 
@@ -381,7 +366,6 @@ function render({ model, el }: RenderProps<GeoMapModel>): () => void {
     controls = buildControls(container, specs(), states(), (id, patch) => {
       const next = { ...states(), [id]: { ...(states()[id] ?? {}), ...patch } };
       model.set("layer_state", next);
-      safeSaveChanges(model);
       applyStates();
     });
   }
@@ -396,31 +380,33 @@ function render({ model, el }: RenderProps<GeoMapModel>): () => void {
     mountControls();
     const b = fitBoundsTrait() ?? autoBounds();
     if (b) fitTo(b, false);
+    const off = onMap?.(map, { model, el });
+    if (typeof off === "function") cleanup(off);
   });
 
-  model.on("change:layers", () => {
+  model.on("layers", () => {
     applyLayers();
     const b = fitBoundsTrait() ?? autoBounds();
     if (b) fitTo(b, true);
   });
-  model.on("change:layer_state", applyStates);
-  model.on("change:selected", () => {
+  model.on("layer_state", applyStates);
+  model.on("selected", () => {
     applySelected();
     zoomToSelected();
   });
-  model.on("change:hovered", applyHovered);
-  model.on("change:view_state", applyViewState);
-  model.on("change:fit_bounds", applyFitBounds);
-  model.on("change:height", () => {
+  model.on("hovered", applyHovered);
+  model.on("view_state", applyViewState);
+  model.on("fit_bounds", applyFitBounds);
+  model.on("height", () => {
     applyHeight();
     map.resize();
   });
-  model.on("change:controls", mountControls);
-  model.on("change:basemap", () => {
+  model.on("controls", mountControls);
+  model.on("basemap", () => {
     styleReady = false;
     map.setStyle(resolveBasemap(model.get("basemap") || "positron", el));
   });
-  const disposeColorMode = observeHostColorMode(el, () => {
+  theme.on(() => {
     if (model.get("basemap") === "auto") {
       styleReady = false;
       map.setStyle(resolveBasemap("auto", el));
@@ -431,15 +417,13 @@ function render({ model, el }: RenderProps<GeoMapModel>): () => void {
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.resize()) : null;
   ro?.observe(container);
 
-  return () => {
+  cleanup(() => {
     ro?.disconnect();
-    disposeColorMode();
     controls?.dispose();
     popup.remove();
     map.remove();
-    disposeTheme();
-  };
-}
+  });
+});
 
 function round(v: number, d: number): number {
   const p = 10 ** d;
@@ -449,5 +433,3 @@ function round(v: number, d: number): number {
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
-
-export default { render };

@@ -1,21 +1,26 @@
 """Shared base class and small helpers for every manywidgets widget.
 
-``BaseWidget`` is a thin ``anywidget.AnyWidget`` subclass — no magic; widgets
-remain plain anywidgets. Its one job is to give every widget a stable, unique
-``widget_id`` trait, which is the handle that ``Binder`` and the shared
-``@manywidgets/core`` registry use to find a widget across the live-kernel /
-static-export boundary.
+``BaseWidget`` is a thin ``anywidget.AnyWidget`` subclass; widgets remain plain
+anywidgets. It adds three things:
+
+* a stable, readable ``widget_id`` trait (``slider_1``, ``chart_2``, …);
+* ``theme=`` / ``style=`` keyword arguments, synced as ``theme_vars``;
+* resolution of ``import { … } from "manywidgets"`` (the JS runtime) and
+  ``import Base from "manywidgets:super"`` (the parent class's JS) inside
+  ``_esm``, with no build step. See :mod:`manywidgets._esm`.
 """
 
 from __future__ import annotations
 
 import pathlib
 import threading
+import weakref
 from collections import defaultdict
 
 import anywidget
 import traitlets
 
+from . import _esm
 from .themes._theme import _normalize_vars
 
 # Per-class monotonic counters so auto-generated ids are stable and readable
@@ -28,6 +33,16 @@ def _next_id(prefix: str) -> str:
     with _id_lock:
         _id_counters[prefix] += 1
         return f"{prefix}_{_id_counters[prefix]}"
+
+
+# widget_id -> widget, so an explicit id string can be turned back into the
+# widget (and from there into its model id, which is what the browser knows).
+_widgets_by_id: "weakref.WeakValueDictionary[str, BaseWidget]" = weakref.WeakValueDictionary()
+
+
+def find_widget(widget_id: str):
+    """Return the live widget with this ``widget_id``, or ``None``."""
+    return _widgets_by_id.get(widget_id)
 
 
 def _flatten(children) -> list:
@@ -46,12 +61,15 @@ def _flatten(children) -> list:
 
 
 def asset(module_file: str, *parts: str) -> pathlib.Path:
-    """Resolve a path next to a widget's ``widget.py``.
+    """Resolve a path next to the Python file that defines a widget.
 
     Usage inside a widget module::
 
-        _esm = asset(__file__, "dist", "widget.js")
-        _css = asset(__file__, "style.css")
+        import manywidgets as mw
+
+        class Gauge(mw.BaseWidget):
+            _esm = mw.asset(__file__, "gauge.js")
+            _css = mw.asset(__file__, "gauge.css")
     """
     return pathlib.Path(module_file).parent.joinpath(*parts)
 
@@ -68,7 +86,23 @@ class BaseWidget(anywidget.AnyWidget):
     Both resolve to a flat ``{"--mw-*": value}`` dict synced to the frontend as
     ``theme_vars``. Individual widgets opt into using those variables from their
     own render/CSS layer.
+
+    ``_esm`` may import the JS runtime with no build step::
+
+        _esm = '''
+        import { widget } from "manywidgets";
+        export default widget(({ model, el }) => { … });
+        '''
+
+    and a subclass may extend its parent's JS with
+    ``import Base from "manywidgets:super"``. When it does, the subclass's
+    ``_css`` is appended to the parent's instead of replacing it. A widget that
+    imports neither is passed to anywidget unchanged.
     """
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)  # anywidget: file paths -> FileContents
+        _esm.install(cls)
 
     widget_id = traitlets.Unicode(
         help="Stable unique id used for cross-widget linking (auto-assigned)."
@@ -84,6 +118,7 @@ class BaseWidget(anywidget.AnyWidget):
         super().__init__(**kwargs)
         if not self.widget_id:
             self.widget_id = _next_id(type(self).__name__.lower())
+        _widgets_by_id[self.widget_id] = self
 
         resolved = dict(self.theme_vars)
         if theme is not None:

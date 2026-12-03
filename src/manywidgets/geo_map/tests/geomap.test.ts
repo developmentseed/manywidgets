@@ -274,7 +274,7 @@ describe("GeoMap render (maplibre mocked)", () => {
       controls: true,
       zoom_to_selected: true,
     });
-    const dispose = widget.render({ model, el } as never);
+    const disposing = widget.render!({ model, el }) as Promise<() => void>;
     const container = el.querySelector<HTMLElement>(".manywidgets-geomap")!;
     expect(container.style.height).toBe("300px");
     expect(el.getRootNode().querySelector('style[data-manywidgets-css="maplibre-gl"]') || document.head.querySelector('style[data-manywidgets-css="maplibre-gl"]')).toBeTruthy();
@@ -298,7 +298,34 @@ describe("GeoMap render (maplibre mocked)", () => {
     click({ features: [{ id: "0", properties: { __mw_id: "0" } }] });
     expect(model.get("selected")).toBe("0");
 
+    const dispose = await disposing;
     expect(() => dispose()).not.toThrow();
     expect(container.querySelector(".manywidgets-geomap__panel")).toBeNull(); // controls disposed
+  });
+
+  it("publishes an `onMap` hook: the MapLibre map, once loaded; its cleanup runs on unmount", async () => {
+    const { extend } = await import("@manywidgets/core");
+    const widget = (await import("../src/index")).default;
+    const el = mountEl();
+    const model = fakeModel({
+      basemap: "none", height: "200px", view_state: { longitude: 0, latitude: 0, zoom: 1 }, fit_bounds: null,
+      layers: [], layer_state: {}, selected: "", hovered: "", controls: false, zoom_to_selected: false,
+    });
+    const seen: unknown[] = [];
+    let cleaned = 0;
+    const custom = extend(widget, {
+      onMap(map: unknown, ctx: { el: HTMLElement }) {
+        seen.push(map, ctx.el);
+        return () => cleaned++;
+      },
+    });
+    const dispose = (await custom.render!({ model, el })) as () => void;
+    const map = (el.querySelector(".manywidgets-geomap") as HTMLElement & { __map: { fire(ev: string): void } }).__map;
+    expect(seen).toEqual([]); // not before the map has loaded
+    map.fire("style.load");
+    map.fire("load");
+    expect(seen).toEqual([map, el]);
+    dispose();
+    expect(cleaned).toBe(1);
   });
 });

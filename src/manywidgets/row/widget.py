@@ -1,10 +1,8 @@
 """Row — lay out child widgets in a horizontal flex row.
 
 A container widget: it holds other manywidgets as ``children`` and renders them
-side-by-side. Children stay fully interactive and linked (``jslink``/``Binder``),
-live and in static export — the JS mounts each child via
-``@manywidgets/core``'s ``renderChild`` (static: the plugin's ``host.renderChild``;
-live: the widget manager).
+side-by-side. Children stay fully interactive and linked (``jslink``/``mw.link``),
+live and in static export. ``theme=`` / ``style=`` cascade to the children.
 """
 
 from __future__ import annotations
@@ -29,8 +27,6 @@ class Row(BaseWidget):
         "stretch", help="CSS align-items (cross axis)."
     ).tag(sync=True)
 
-    # Forward-compatible marker for the static-export container hook.
-    _myst_child_traits = traitlets.List(["children"]).tag(sync=True)
 
     def __init__(self, *children, **kwargs):
         if children:

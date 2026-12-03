@@ -34,3 +34,17 @@ Column(toggle, m)
 ## API
 
 {api-table}
+
+## Without the switch
+
+The layer follows the toggle's `value` whether or not the switch is displayed,
+so `LayerToggle` also works as an invisible controller driven by another
+widget (static export: plugin v0.4.0 or later):
+
+```python
+import manywidgets as mw
+
+show = mw.Toggle(label="Show points", value=True)
+mw.link((show, "value"), (LayerToggle(layer), "value"))   # not displayed
+mw.Column(show, m)
+```

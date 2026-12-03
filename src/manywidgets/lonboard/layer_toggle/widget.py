@@ -1,8 +1,8 @@
 """LayerToggle — a switch that shows/hides a lonboard layer.
 
-Writes the layer's ``visible`` trait. Works live and in static export; the JS
-resolves the layer through ``@manywidgets/core``'s ``resolveModel`` and fans the
-write out to every proxy of the layer (the Map keeps its own).
+Writes the layer's ``visible`` trait from ``value``, in the browser. Works live
+and in static export, and does not need to be displayed (static export: plugin
+v0.4.0 or later): set ``value`` from another widget with ``jslink`` / ``mw.link``.
 """
 
 from __future__ import annotations

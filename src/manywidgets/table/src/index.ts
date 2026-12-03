@@ -1,5 +1,4 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, onChanges, safeSaveChanges } from "@manywidgets/core";
+import { hook, widget } from "@manywidgets/core";
 
 type Row = Record<string, unknown>;
 
@@ -9,18 +8,6 @@ interface Column {
   format?: "text" | "number" | "bytes" | "datetime";
   align?: "left" | "right";
   digits?: number;
-}
-
-interface TableModel {
-  rows: Row[];
-  columns: Column[];
-  id_key: string;
-  selected: string;
-  hovered: string;
-  max_height: string;
-  sortable: boolean;
-  title: string;
-  empty_text: string;
 }
 
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -80,8 +67,20 @@ function compare(a: unknown, b: unknown): number {
   return String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
 }
 
-function render({ model, el }: RenderProps<TableModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
+/**
+ * Hook `formatCell(value, column, row)`: the text shown in a cell. Return
+ * `undefined` to keep the built-in formatting for that cell.
+ */
+type FormatCellHook = (value: unknown, column: Column, row: Row) => unknown;
+
+export default widget((ctx) => {
+  const { model, el } = ctx;
+  // Published hook for subclasses (`extend(Table, { formatCell(value, column, row) { … } })`).
+  const cellHook = hook<FormatCellHook>(ctx, "formatCell");
+  const cellText = (row: Row, col: Column): string => {
+    const custom = cellHook?.(row[col.key], col, row);
+    return custom === undefined ? formatCell(row[col.key], col) : String(custom);
+  };
 
   const container = document.createElement("div");
   container.className = "manywidgets-table";
@@ -120,7 +119,7 @@ function render({ model, el }: RenderProps<TableModel>): () => void {
   }
 
   function resolveColumns(rows: Row[]): Column[] {
-    const given = model.get("columns") || [];
+    const given: Column[] = model.get("columns") || [];
     if (given.length > 0) return given.filter((c) => c && c.key);
     const first = rows[0];
     return first ? Object.keys(first).map((key) => ({ key })) : [];
@@ -188,18 +187,16 @@ function render({ model, el }: RenderProps<TableModel>): () => void {
         if (col.align === "right" || (col.align === undefined && col.format && col.format !== "text" && col.format !== "datetime")) {
           td.classList.add("is-right");
         }
-        td.textContent = formatCell(row[col.key], col);
+        td.textContent = cellText(row, col);
         tr.appendChild(td);
       }
       tr.addEventListener("click", () => {
         if (model.get("selected") === id) return;
         model.set("selected", id);
-        safeSaveChanges(model);
       });
       tr.addEventListener("mouseenter", () => {
         if (model.get("hovered") === id) return;
         model.set("hovered", id);
-        safeSaveChanges(model);
       });
       tbody.appendChild(tr);
       rowEls.set(id, tr);
@@ -248,25 +245,15 @@ function render({ model, el }: RenderProps<TableModel>): () => void {
   tbody.addEventListener("mouseleave", () => {
     if (!model.get("hovered")) return;
     model.set("hovered", "");
-    safeSaveChanges(model);
   });
 
   syncTitle();
   syncHeight();
   rebuild();
 
-  const offs = [
-    onChanges(model, ["rows", "columns", "id_key", "sortable", "empty_text"], rebuild),
-    onChanges(model, ["selected"], () => syncSelected(true)),
-    onChanges(model, ["hovered"], syncHovered),
-    onChanges(model, ["title"], syncTitle),
-    onChanges(model, ["max_height"], syncHeight),
-  ];
-
-  return () => {
-    for (const off of offs) off();
-    disposeTheme();
-  };
-}
-
-export default { render };
+  model.on("rows columns id_key sortable empty_text", rebuild);
+  model.on("selected", () => syncSelected(true));
+  model.on("hovered", syncHovered);
+  model.on("title", syncTitle);
+  model.on("max_height", syncHeight);
+});

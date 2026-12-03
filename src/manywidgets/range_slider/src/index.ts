@@ -1,18 +1,6 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, onChanges, safeSaveChanges } from "@manywidgets/core";
+import { widget } from "@manywidgets/core";
 
-interface RangeSliderModel {
-  low: number;
-  high: number;
-  min: number;
-  max: number;
-  step: number;
-  label: string;
-}
-
-function render({ model, el }: RenderProps<RangeSliderModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
-
+export default widget(({ model, el }) => {
   const container = document.createElement("div");
   container.className = "manywidgets-range";
 
@@ -67,7 +55,6 @@ function render({ model, el }: RenderProps<RangeSliderModel>): () => void {
     if (low > high) low = high; // keep low <= high
     lowInput.value = String(low);
     model.set("low", low);
-    safeSaveChanges(model);
     syncValues();
   });
 
@@ -77,17 +64,12 @@ function render({ model, el }: RenderProps<RangeSliderModel>): () => void {
     if (high < low) high = low; // keep high >= low
     highInput.value = String(high);
     model.set("high", high);
-    safeSaveChanges(model);
     syncValues();
   });
 
-  onChanges(model, ["low", "high"], syncValues);
-  onChanges(model, ["min", "max", "step"], syncBounds);
-  model.on("change:label", () => {
+  model.on("low high", syncValues);
+  model.on("min max step", syncBounds);
+  model.on("label", () => {
     label.textContent = model.get("label");
   });
-
-  return disposeTheme;
-}
-
-export default { render };
+});

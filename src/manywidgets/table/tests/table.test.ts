@@ -137,6 +137,29 @@ describe("Table", () => {
   });
 });
 
+describe("Table formatCell hook", () => {
+  it("extend(Table, { formatCell }) replaces cell text; undefined keeps the built-in format", async () => {
+    const { extend } = await import("@manywidgets/core");
+    const el = mountEl();
+    const model = fakeModel({
+      rows: [{ id: "a", name: "Ada", size: 1500 }],
+      columns: [{ key: "name" }, { key: "size", format: "bytes" }],
+      id_key: "id", selected: "", hovered: "", max_height: "", sortable: true, title: "", empty_text: "",
+    });
+    const calls: unknown[][] = [];
+    const custom = extend(widget, {
+      formatCell(value: unknown, column: { key: string }, row: Record<string, unknown>) {
+        calls.push([value, column.key, row.id]);
+        return column.key === "name" ? `Dr ${value}` : undefined;
+      },
+    });
+    await custom.render!({ model, el });
+    const cells = [...el.querySelectorAll(".manywidgets-table__td")].map((td) => td.textContent);
+    expect(cells).toEqual(["Dr Ada", "1.5 KB"]);
+    expect(calls).toEqual([["Ada", "name", "a"], [1500, "size", "a"]]);
+  });
+});
+
 describe("Table formatters", () => {
   it("formats bytes", () => {
     expect(formatBytes(0)).toBe("0 B");

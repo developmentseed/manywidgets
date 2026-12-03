@@ -1,14 +1,6 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, safeSaveChanges } from "@manywidgets/core";
+import { widget } from "@manywidgets/core";
 
-interface ToggleModel {
-  value: boolean;
-  label: string;
-}
-
-function render({ model, el }: RenderProps<ToggleModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
-
+export default widget(({ model, el }) => {
   const container = document.createElement("label");
   container.className = "manywidgets-toggle";
 
@@ -31,17 +23,12 @@ function render({ model, el }: RenderProps<ToggleModel>): () => void {
 
   input.addEventListener("change", () => {
     model.set("value", input.checked);
-    safeSaveChanges(model);
   });
 
-  model.on("change:value", () => {
+  model.on("value", () => {
     input.checked = !!model.get("value");
   });
-  model.on("change:label", () => {
+  model.on("label", () => {
     label.textContent = model.get("label");
   });
-
-  return disposeTheme;
-}
-
-export default { render };
+});

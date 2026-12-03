@@ -1,72 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { fakeModel, installHostRegistry, mountEl } from "@manywidgets/test-utils";
+import { fakeModel, mountEl, protocolHost, staticWidget } from "@manywidgets/test-utils";
 import widget from "../src/index";
 
+const state = (over: Record<string, unknown> = {}) => ({
+  source: "IPY_MODEL_rs1",
+  layer: "IPY_MODEL_layer1",
+  low_field: "low",
+  high_field: "high",
+  filter_field: "filter_range",
+  label: "",
+  show_status: true,
+  ...over,
+});
+
 describe("FilterBinder", () => {
-  it("writes [low, high] to the layer's filter_range and updates on change", async () => {
-    const slider = fakeModel({ widget_id: "rs1", low: 10, high: 90 });
-    const layer = fakeModel({ filter_range: null }, { model_id: "layer1" });
-    const cleanup = installHostRegistry([slider, layer]);
-    const model = fakeModel({
-      source: "IPY_MODEL_rs1",
-      layer: "IPY_MODEL_layer1",
-      low_field: "low",
-      high_field: "high",
-      filter_field: "filter_range",
-      label: "",
-    });
-    const el = mountEl();
+  it("binds from initialize alone: it works without being displayed", async () => {
+    const slider = staticWidget("rs1", { low: 10, high: 90 });
+    const layer = staticWidget("layer1", { filter_range: null });
+    const host = protocolHost([slider, layer]);
+    const model = fakeModel(state());
 
-    await widget.render({ model, el } as never);
+    const dispose = await widget.initialize!({ model, host });
     expect(layer.get("filter_range")).toEqual([10, 90]);
-
     slider.set("high", 50);
     expect(layer.get("filter_range")).toEqual([10, 50]);
-    expect(el.textContent).toContain("✅");
-    cleanup();
-  });
 
-  it("fans out to every proxy of the layer", async () => {
-    const slider = fakeModel({ widget_id: "rs2", low: 1, high: 2 });
-    const p1 = fakeModel({ filter_range: null }, { model_id: "layer2" });
-    const p2 = fakeModel({ filter_range: null }, { model_id: "layer2" });
-    const cleanup = installHostRegistry([slider, p1, p2]);
-    const model = fakeModel({
-      source: "IPY_MODEL_rs2",
-      layer: "IPY_MODEL_layer2",
-      low_field: "low",
-      high_field: "high",
-      filter_field: "filter_range",
-      label: "",
-    });
-
-    await widget.render({ model, el: mountEl() } as never);
-    expect(p1.get("filter_range")).toEqual([1, 2]);
-    expect(p2.get("filter_range")).toEqual([1, 2]);
-    cleanup();
+    (dispose as () => void)();
+    slider.set("high", 20);
+    expect(layer.get("filter_range")).toEqual([10, 50]);
   });
 
   it("writes to every layer when given a list of layers", async () => {
-    const slider = fakeModel({ widget_id: "rs3", low: 5, high: 25 });
-    const layerA = fakeModel({ filter_range: null }, { model_id: "layerA" });
-    const layerB = fakeModel({ filter_range: null }, { model_id: "layerB" });
-    const cleanup = installHostRegistry([slider, layerA, layerB]);
-    const model = fakeModel({
-      source: "IPY_MODEL_rs3",
-      layer: ["IPY_MODEL_layerA", "IPY_MODEL_layerB"],
-      low_field: "low",
-      high_field: "high",
-      filter_field: "filter_range",
-      label: "",
-    });
+    const slider = staticWidget("rs1", { low: 5, high: 25 });
+    const layerA = staticWidget("layerA", { filter_range: null });
+    const layerB = staticWidget("layerB", { filter_range: null });
+    const host = protocolHost([slider, layerA, layerB]);
+    const model = fakeModel(state({ layer: ["IPY_MODEL_layerA", "IPY_MODEL_layerB"] }));
 
-    await widget.render({ model, el: mountEl() } as never);
-    expect(layerA.get("filter_range")).toEqual([5, 25]);
-    expect(layerB.get("filter_range")).toEqual([5, 25]);
-
+    await widget.initialize!({ model, host });
     slider.set("high", 15);
     expect(layerA.get("filter_range")).toEqual([5, 15]);
     expect(layerB.get("filter_range")).toEqual([5, 15]);
-    cleanup();
+  });
+
+  it("a Slider source: low_field == high_field == value", async () => {
+    const slider = staticWidget("rs1", { value: 7 });
+    const layer = staticWidget("layer1", { filter_range: null });
+    const host = protocolHost([slider, layer]);
+    await widget.initialize!({ model: fakeModel(state({ low_field: "value", high_field: "value" })), host });
+    expect(layer.get("filter_range")).toEqual([7, 7]);
+  });
+
+  it("displayed: a themable one-line status that follows the source", async () => {
+    const slider = staticWidget("rs1", { low: 10, high: 90 });
+    const host = protocolHost([slider, staticWidget("layer1", {})]);
+    const model = fakeModel(state());
+    const el = mountEl();
+    await widget.render!({ model, el, host });
+
+    const status = el.querySelector<HTMLElement>(".manywidgets-filterbinder")!;
+    expect(status.classList.contains("mw-status")).toBe(true);
+    expect(status.getAttribute("style") ?? "").not.toContain("font");
+    expect(status.textContent).toBe("filter: low/high → filter_range [10, 90]");
+    slider.set("low", 20);
+    expect(status.textContent).toBe("filter: low/high → filter_range [20, 90]");
+  });
+
+  it("show_status=False hides the status", async () => {
+    const host = protocolHost([staticWidget("rs1", { low: 1, high: 2 }), staticWidget("layer1", {})]);
+    const model = fakeModel(state({ show_status: false }));
+    const el = mountEl();
+    await widget.render!({ model, el, host });
+    const status = el.querySelector<HTMLElement>(".manywidgets-filterbinder")!;
+    expect(status.style.display).toBe("none");
+    model.set("show_status", true);
+    expect(status.style.display).toBe("");
   });
 });

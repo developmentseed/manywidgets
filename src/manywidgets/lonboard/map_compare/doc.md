@@ -63,3 +63,15 @@ Column(swipe, compare)
 ## API
 
 {api-table}
+
+## Notes
+
+- **Camera sync** works by sending the other map a zero-duration `fly-to`
+  message whenever one map's `view_state` changes (the runtime's
+  [`syncCameras`](../guides/lonboard.md) helper). Set `sync_views=False` to let
+  the maps move independently.
+- The maps fill the compare container; set its size with `height=`. No CSS is
+  needed to size the maps.
+- At building scale, two satellite acquisitions of the same place can look
+  offset even with identical cameras (different sensors and viewing angles).
+  That is in the imagery, not in the sync.

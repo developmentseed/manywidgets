@@ -1,17 +1,6 @@
-import type { RenderProps } from "@anywidget/types";
-import { applyThemeVars, onChanges, safeSaveChanges } from "@manywidgets/core";
+import { widget } from "@manywidgets/core";
 
-interface SliderModel {
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  label: string;
-}
-
-function render({ model, el }: RenderProps<SliderModel>): () => void {
-  const disposeTheme = applyThemeVars(el, model);
-
+export default widget(({ model, el }) => {
   const container = document.createElement("div");
   container.className = "manywidgets-slider";
 
@@ -54,17 +43,12 @@ function render({ model, el }: RenderProps<SliderModel>): () => void {
   input.addEventListener("input", () => {
     const next = Number(input.value);
     model.set("value", next);
-    safeSaveChanges(model);
     readout.textContent = String(next);
   });
 
-  model.on("change:value", syncValue);
-  onChanges(model, ["min", "max", "step"], syncBounds);
-  model.on("change:label", () => {
+  model.on("value", syncValue);
+  model.on("min max step", syncBounds);
+  model.on("label", () => {
     label.textContent = model.get("label");
   });
-
-  return disposeTheme;
-}
-
-export default { render };
+});

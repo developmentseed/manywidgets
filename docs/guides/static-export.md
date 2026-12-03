@@ -24,8 +24,11 @@ rules the plugin needs.
    ```yaml
    project:
      plugins:
-       - https://github.com/developmentseed/myst-anywidget-static-export/releases/download/v0.3.0/plugin.mjs
+       - https://github.com/developmentseed/myst-anywidget-static-export/releases/download/v0.4.0/plugin.mjs
    ```
+
+   Use v0.4.0 or later with this version of manywidgets. `manywidgets doctor`,
+   run in the folder that holds `myst.yml`, checks the pin for you.
 
 3. Build the site: `myst build --html`. The plugin rewrites each widget output
    into a self-contained anywidget that hydrates in the browser, and lifts
@@ -41,9 +44,9 @@ example renders a real widget with no kernel.
 URLs are absolute (`/build/...`), and widgets load their JS via dynamic `import()`,
 which browsers block on `file://` origins. After `myst build --html`, serve it:
 
-​    npm run serve        # python -m http.server -d docs/_build/html 8000
+​    npm run serve        # python -m http.server -d docs/_build/html 3030
 
-then open `http://localhost:8000`. If you deploy under a sub-path (e.g. GitHub
+then open `http://localhost:3030`. If you deploy under a sub-path (e.g. GitHub
 Pages project sites), build with a matching `BASE_URL` (see `deploy.yml`).
 ```
 
@@ -56,27 +59,43 @@ does not execute Markdown code into widget outputs. So put runnable examples in
 
 ## What works statically
 
-- Widgets render and are interactive (sliders drag, dropdowns select, charts draw).
-- `jslink` / `jsdlink` between manywidgets (both endpoints are anywidgets).
-- `Binder` (transforms and nested-path targets), via core's `resolveModel`.
+- Widgets render and are interactive (sliders drag, dropdowns select, charts
+  draw, maps pan).
+- `jslink` / `jsdlink` and `mw.link` (transforms and nested-path targets),
+  between any widgets. See [Linking widgets](linking.md).
+- Widgets that reach other widgets from JS: containers (`Row`, `Column`,
+  `Grid`, `Fullscreen`, `MapCompare`), the lonboard controls, and your own
+  widgets written with [`widget()`](create-your-own-widget.md).
+- Links and controller widgets that are **not displayed** (`mw.link(...)`,
+  `FilterBinder(slider, layer)`): they run as soon as the page loads.
+- `theme=` / `style=` and light/dark mode. See [Theming](theming.md).
 
 ## What needs a live kernel
 
-- Python-side callbacks (e.g. `Button.on_click`) and any `observe` handlers —
-  there is no kernel to run them. The browser-side state still updates, so
-  `jslink`/`Binder` targets respond; only Python callbacks are inert.
-- Binary-buffer traits: mystmd's executor drops buffers, so a widget carrying
-  binary traits needs an `nbclient` pre-execute step. The v1 widgets are all
-  buffer-free (JSON traits), so this does not apply here.
+- Python-side callbacks (`Button.on_click`, `observe`, `@validate`) and
+  messages to Python: there is no kernel to run them. Browser-side state still
+  updates, so links keep working; only the Python callbacks are inert.
+- Anything that computes new data in Python. Precompute it, or move the
+  computation into a `mw.link(js=…)` expression or a widget's JS.
 
-## The "one listener per trait" rule
+## Binary data
 
-The static-export models do **not** support space-separated event names:
-`model.on("change:a change:b", fn)` silently never fires. Every manywidgets
-widget therefore uses `onChanges(model, ["a","b"], fn)` from `@manywidgets/core`,
-which registers one listener per trait. If you build your own widget, follow the
-same rule — see [Create your own widget](create-your-own-widget.md).
+Widgets with binary traits (lonboard layers carry Arrow buffers) export fine
+when the notebook is executed with `jupyter nbconvert --execute` as above, which
+stores the buffers in the notebook. mystmd's own executor drops them. The
+built-in manywidgets widgets use JSON traits only.
 
-> This is a workaround for a plugin limitation. See
-> [`docs/upstream/static-export-plugin-notes.md`](https://github.com/developmentseed/manywidgets/blob/main/docs/upstream/static-export-plugin-notes.md)
-> for the upstream fix that would make space-separated names work.
+## Older plugin versions
+
+manywidgets needs `myst-anywidget-static-export` **v0.4.0** or later. A page
+built with an older plugin still renders, in a reduced mode, and the browser
+console says so ("Update the plugin in myst.yml to v0.4.0 or later"). In that
+mode:
+
+- a link made with `mw.link(js=…)` or a dotted path, and a controller widget
+  (`LayerToggle`, `LayerFilter`, `FilterBinder`, your own
+  `widget({ initialize })`), works only if it is displayed on the page;
+- everything displayed works as before.
+
+See [UPGRADING.md](https://github.com/developmentseed/manywidgets/blob/main/UPGRADING.md)
+for the compatibility table.

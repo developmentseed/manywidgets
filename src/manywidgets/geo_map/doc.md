@@ -90,3 +90,31 @@ The data of a grid layer is carried as base64 inside the widget state (≈1.33 �
 the raw bytes): an 800 × 800 band is ≈ 0.85 MB. `GridLayer.nbytes` reports it.
 The MapLibre bundle itself (≈ 0.8 MB) is stored once per `GeoMap` instance in an
 executed notebook's widget state.
+
+## Extending
+
+For anything the traits do not cover (extra controls, sources, layers, event
+handlers), subclass `GeoMap` and use its `onMap(map, { model, el })` hook with
+[`extend()`](../guides/create-your-own-widget.md). It is called once with the
+[MapLibre `Map`](https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/)
+after it has loaded, and may return a cleanup function.
+
+```python
+import manywidgets as mw
+
+class PinMap(mw.GeoMap):
+    _esm = """
+    import { extend } from "manywidgets";
+    import GeoMap from "manywidgets:super";
+    export default extend(GeoMap, {
+      onMap(map) {
+        map.addSource("pin", { type: "geojson", data: { type: "Point", coordinates: [77.6, 12.97] } });
+        map.addLayer({ id: "pin", type: "circle", source: "pin", paint: { "circle-radius": 9, "circle-color": "#d00" } });
+      },
+    });
+    """
+```
+
+A basemap change (`basemap=`, or light/dark with `basemap="auto"`) reloads the
+MapLibre style, which removes sources and layers added this way; re-add them in
+a `map.on("style.load", …)` handler if you switch basemaps.

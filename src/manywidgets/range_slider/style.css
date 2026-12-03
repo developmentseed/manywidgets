@@ -4,7 +4,7 @@
   border-radius: var(--mw-control-radius);
   background: var(--mw-color-surface);
   max-width: var(--mw-control-max-width);
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   font-family: var(--mw-font-family);
   box-sizing: border-box;
 }

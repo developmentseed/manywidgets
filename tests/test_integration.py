@@ -6,6 +6,8 @@ surface, BaseWidget's auto id, and widgets linking together.
 """
 
 import manywidgets
+import pytest
+
 from manywidgets import (
     BaseWidget,
     Binder,
@@ -74,6 +76,7 @@ def test_jslink_and_jsdlink_build_link_widgets():
     assert jsdlink((a, "value"), (b, "value")) is not None
 
 
+@pytest.mark.filterwarnings("ignore:manywidgets.Binder is deprecated")
 def test_binder_wires_slider_to_chart():
     slider = Slider()
     chart = Chart()

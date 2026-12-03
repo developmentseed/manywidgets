@@ -5,11 +5,12 @@ and reveals one over the other with a draggable swipe divider — the
 mapbox-gl-compare / leaflet-side-by-side experience. The two cameras are locked
 together so panning/zooming either map moves both.
 
-It needs no lonboard change: the JS mounts each map via ``@manywidgets/core``'s
-``renderChild`` (static: the plugin's ``host.renderChild``; live: the widget
-manager), clips the top map with CSS, and mirrors ``view_state`` between the two
-map proxies entirely in the browser (lonboard already writes ``view_state`` back
-to the model on every pan/zoom). Works live and in static export.
+It needs no lonboard change. The JS mounts both maps, clips the top one with
+CSS, and keeps the cameras together with the runtime's ``syncCameras`` helper:
+when one map's ``view_state`` changes, the other receives a zero-duration
+``"fly-to"`` message. (Copying ``view_state`` between the maps is not enough: a
+lonboard map does not reliably move when its trait is written from outside.)
+Works live and in static export.
 """
 
 from __future__ import annotations
@@ -58,8 +59,6 @@ class MapCompare(BaseWidget):
         help='Which map\'s view_state to align to on load ("before" or "after").',
     ).tag(sync=True)
 
-    # Marker for the static-export container hook: recurse into these child maps.
-    _myst_child_traits = traitlets.List(["before", "after"]).tag(sync=True)
 
     @traitlets.validate("orientation")
     def _validate_orientation(self, proposal):
@@ -89,11 +88,10 @@ class MapCompare(BaseWidget):
         if after is not None:
             kwargs.setdefault("after", after)
         super().__init__(**kwargs)
-        # Live-kernel convenience: align the two cameras once on creation so the
-        # maps look matched even before display. The JS view-sync (and its poll)
-        # handles everything after that; we deliberately do NOT add a continuous
-        # Python observer (it would fight the JS path and incur lonboard's 300ms
-        # save_changes debounce). Inert if either map or its view_state is unset.
+        # Align the two cameras once on creation so the maps start matched (this
+        # is what an executed notebook, and so a static export, stores). The JS
+        # camera sync handles everything after that. Inert if either map or its
+        # view_state is unset.
         self._align_once()
 
     def _align_once(self):

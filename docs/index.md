@@ -24,6 +24,9 @@ pip install "manywidgets[lonboard]"
 ## Widgets
 
 - [`Chart`](widgets/chart.ipynb) — interactive Chart.js charts.
+- [`Table`](widgets/table.ipynb) — a sortable, selectable table of records.
+- [`GeoMap`](widgets/geo_map.ipynb) — a MapLibre map with GeoJSON, XYZ-tile and
+  grid-raster layers ([example](examples/geomap-table.ipynb)).
 
 **Input controls:** [`Slider`](widgets/slider.ipynb),
 [`RangeSlider`](widgets/range_slider.ipynb), [`Dropdown`](widgets/dropdown.ipynb),
@@ -35,31 +38,37 @@ pip install "manywidgets[lonboard]"
 [`Legend`](widgets/legend.ipynb).
 
 **Layout:** [`Row`](widgets/row.ipynb), [`Column`](widgets/column.ipynb),
-[`Grid`](widgets/grid.ipynb) — arrange widgets side-by-side while keeping them
+[`Grid`](widgets/grid.ipynb), [`GridItem`](widgets/grid_item.ipynb),
+[`Fullscreen`](widgets/fullscreen.ipynb) — arrange widgets while keeping them
 linked, live and in static export. See the [layout examples](examples/layout.ipynb)
-for how they compose.
+and the [fullscreen dashboard](examples/fullscreen-dashboard.ipynb).
 
 **Lonboard interop** (optional, `pip install "manywidgets[lonboard]"`):
 [`LayerToggle`](widgets/layer_toggle.ipynb),
+[`LayerFilter`](widgets/layer_filter.ipynb),
 [`FilterBinder`](widgets/filter_binder.ipynb),
-[`LayerFilter`](widgets/layer_filter.ipynb) — drive a lonboard map's layers. See
-the [lonboard guide](guides/lonboard.md).
-
-**Linking:** [`Binder`](widgets/binder.ipynb) — link a widget's trait into another
-with a transform or nested path (see the [linking guide](guides/linking.md)).
+[`MapFlyer`](widgets/map_flyer.ipynb),
+[`MapCompare`](widgets/map_compare.ipynb) — control lonboard maps and layers.
+See the [lonboard guide](guides/lonboard.md).
 
 ## Linking
 
-manywidgets gives you two complementary linking tools, covered in the
-[linking guide](guides/linking.md):
+Links run in the browser, so they work live and in a static export
+([linking guide](guides/linking.md)):
 
-1. **`ipywidgets.jslink` / `jsdlink`** — the canonical, kernel-free pass-through
-   link. Works live and statically.
-2. **`Binder`** — for the cases jslink can't express: scaling/transforms, value
-   mapping, and writing nested dict keys (e.g. lonboard `view_state.zoom`).
+1. **`ipywidgets.jslink` / `jsdlink`** copy a value from one widget to another.
+2. **`mw.link`** adds a JavaScript transform (`js="v * 100"`) or a nested
+   target (`"view_state.zoom"`), and needs no display.
 
 See the [demo notebook](examples/demo.ipynb) for a live, statically-exportable
 example wiring these together.
+
+## Your own widgets
+
+When no built-in fits, write the widget in a notebook cell: a Python class and
+a few lines of JavaScript, no build step. It links, themes and exports like a
+built-in. Start with [Create your own widget](guides/create-your-own-widget.md);
+[Theming](guides/theming.md) covers `theme=`, `style=` and the `--mw-*` tokens.
 
 ## Forecast example
 

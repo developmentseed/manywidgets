@@ -1,5 +1,5 @@
 .manywidgets-chart {
-  margin: 10px 0;
+  margin: var(--mw-widget-margin, 10px 0);
   font-family: var(--mw-font-family);
   max-width: 100%;
 }

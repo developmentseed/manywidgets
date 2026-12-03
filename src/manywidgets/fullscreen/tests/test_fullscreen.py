@@ -25,7 +25,6 @@ def test_defaults():
 
 def test_marker_and_sync():
     f = Fullscreen()
-    assert f._myst_child_traits == ["child", "fullscreen"]
     for name in ("child", "fullscreen", "is_open", "widget_id"):
         assert f.trait_metadata(name, "sync") is True
     # child traits must carry widget_serialization so refs serialize as IPY_MODEL_<id>

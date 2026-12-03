@@ -36,7 +36,7 @@ describe("Fullscreen", () => {
 
     expect(host.mounted).toEqual(["IPY_MODEL_c"]);
     expect(el.classList.contains("mwfs--open")).toBe(false);
-    expect(el.querySelector(".mwfs__slot")!.getAttribute("data-child")).toBe("IPY_MODEL_c");
+    expect(el.querySelector(".mwfs__slot")!.querySelector("[data-child]")!.getAttribute("data-child")).toBe("IPY_MODEL_c");
   });
 
   it("expand button opens and writes the trait back", async () => {
@@ -71,7 +71,7 @@ describe("Fullscreen", () => {
     model.set("is_open", true);
     await settle();
     expect(host.mounted).toEqual(["IPY_MODEL_c", "IPY_MODEL_f"]);
-    expect(el.querySelector(".mwfs__content")!.getAttribute("data-child")).toBe("IPY_MODEL_f");
+    expect(el.querySelector(".mwfs__content")!.querySelector("[data-child]")!.getAttribute("data-child")).toBe("IPY_MODEL_f");
 
     model.set("is_open", false);
     model.set("is_open", true);
@@ -88,7 +88,7 @@ describe("Fullscreen", () => {
     const slot = el.querySelector(".mwfs__slot")!;
     model.set("is_open", true);
     expect(slot.parentElement!.className).toBe("mwfs__content");
-    expect(slot.getAttribute("data-child")).toBe("IPY_MODEL_c"); // same node, state intact
+    expect(slot.querySelector("[data-child]")!.getAttribute("data-child")).toBe("IPY_MODEL_c"); // same node, state intact
 
     model.set("is_open", false);
     expect(slot.parentElement!.className).toBe("mwfs__inline");
@@ -198,31 +198,6 @@ describe("Fullscreen", () => {
     el.querySelector<HTMLButtonElement>(".mwfs__close")!.click();
     el.querySelector<HTMLButtonElement>(".mwfs__expand")!.click();
     expect(window.location.search).toBe("?fullscreen=fullscreen_1"); // user toggles do
-  });
-
-  it("aliases the static host registry under the new baseURI after a URL rewrite", async () => {
-    // The plugin keys its per-page registry by document.baseURI; our
-    // replaceState changes it, so reflectUrl must alias the old entry.
-    const reg = { all: () => [] };
-    (globalThis as Record<string, unknown>).__myst_anywidget_hosts = new Map([
-      [document.baseURI, reg],
-    ]);
-    const host = fakeHost();
-    const el = mountEl();
-    const model = fakeModel(baseState());
-    await widget.render({ model, el, host } as never);
-
-    el.querySelector<HTMLButtonElement>(".mwfs__expand")!.click();
-    const hosts = (globalThis as Record<string, unknown>).__myst_anywidget_hosts as Map<
-      string,
-      unknown
-    >;
-    expect(document.baseURI).toContain("?fullscreen=fullscreen_1");
-    expect(hosts.get(document.baseURI)).toBe(reg); // same registry, new key
-
-    el.querySelector<HTMLButtonElement>(".mwfs__close")!.click();
-    expect(hosts.get(document.baseURI)).toBe(reg); // aliased back on close too
-    delete (globalThis as Record<string, unknown>).__myst_anywidget_hosts;
   });
 
   it("never touches the URL in a live kernel (no static host)", async () => {

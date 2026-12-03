@@ -1,13 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fakeHost, fakeModel, installHostRegistry, mountEl } from "@manywidgets/test-utils";
 import widget from "../src/index";
 
 describe("Grid", () => {
-  afterEach(() => {
-    (globalThis as Record<string, unknown>).__myst_anywidget_hosts &&
-      delete (globalThis as Record<string, unknown>).__myst_anywidget_hosts;
-  });
-
   it("applies col_span/row_span from a GridItem child to its cell", async () => {
     const host = fakeHost();
     const el = mountEl();
@@ -116,5 +111,19 @@ describe("Grid", () => {
     const container = el.querySelector<HTMLElement>(".manywidgets-grid")!;
     expect(container.style.gridTemplateRows).toBe("auto 1fr auto");
     expect(container.style.height).toBe("500px");
+  });
+
+  it("applies theme=/style= (theme_vars) to its element so children inherit it", async () => {
+    const host = fakeHost();
+    const el = mountEl();
+    const model = fakeModel({ children: [], columns: 2, gap: "8px", template_areas: "", template_rows: "", height: "", theme_vars: { "--mw-color-accent": "green" } });
+    const dispose = await widget.render({ model, el, host } as never);
+    expect(el.classList.contains("manywidgets-theme")).toBe(true);
+    expect(el.style.getPropertyValue("--mw-color-accent")).toBe("green");
+    model.set("theme_vars", { "--mw-color-accent": "blue" });
+    expect(el.style.getPropertyValue("--mw-color-accent")).toBe("blue");
+    dispose();
+    model.set("theme_vars", { "--mw-color-accent": "red" });
+    expect(el.style.getPropertyValue("--mw-color-accent")).toBe("blue");
   });
 });

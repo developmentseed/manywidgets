@@ -17,7 +17,6 @@ import {
 import {
   fakeHost,
   fakeModel,
-  installHostRegistry,
   liveModel,
   mountEl,
 } from "@manywidgets/test-utils";
@@ -83,42 +82,52 @@ describe("safeSaveChanges", () => {
   });
 });
 
-describe("resolveModel (static export)", () => {
-  let cleanup: () => void;
-  afterEach(() => cleanup?.());
-
-  it("resolves a root widget by widget_id, not model_id", async () => {
-    // Root widgets are keyed by widget_id; their model_id is unset. This is the
-    // case my initial Binder got wrong (it matched only model_id).
-    const root = fakeModel({ widget_id: "w1", value: 1 });
-    cleanup = installHostRegistry([root]);
-
-    const handle = await resolveModel(fakeModel({}) as never, "w1");
-    expect(handle.get("value")).toBe(1);
-    handle.set("value", 42);
-    expect(root.get("value")).toBe(42);
-  });
-
-  it("matches sub-model proxies by model_id and fans writes out to all", async () => {
-    const p1 = fakeModel({ value: 0 }, { model_id: "layer-1" });
-    const p2 = fakeModel({ value: 0 }, { model_id: "layer-1" });
-    cleanup = installHostRegistry([p1, p2]);
-
-    const handle = await resolveModel(fakeModel({}) as never, "layer-1");
-    handle.set("value", 5);
-    expect(p1.get("value")).toBe(5);
-    expect(p2.get("value")).toBe(5);
-  });
-});
-
-describe("resolveModel (live kernel)", () => {
-  it("uses widget_manager.get_model", async () => {
-    const target = fakeModel({ value: 11 });
+describe("resolveModel (deprecated alias)", () => {
+  it("resolves through the widget manager, keeps the old handle shape, and warns once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    delete (globalThis as Record<string, unknown>).__manywidgets_deprecated__;
+    const target = fakeModel({ value: 11, view: { zoom: 1 } });
     const caller = fakeModel({}, {
       widget_manager: { get_model: vi.fn(async () => target) },
     });
-    const handle = await resolveModel(caller as never, "anything");
+    const handle = await resolveModel(caller as never, "IPY_MODEL_anything");
     expect(handle.get("value")).toBe(11);
+    expect(handle.models).toEqual([target]);
+    handle.set("value", 42);
+    handle.setByPath("view.zoom", 5);
+    handle.save();
+    expect(target.get("value")).toBe(42);
+    expect(target.get("view")).toEqual({ zoom: 5 });
+    expect(target.saved).toBe(1);
+    let got: unknown;
+    target.on("msg:custom", (m) => (got = m));
+    handle.sendCustom({ type: "fly-to" });
+    expect(got).toEqual({ type: "fly-to" });
+
+    await resolveModel(caller as never, "x");
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("resolveModel"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
+describe("deprecated helpers warn once per page", () => {
+  it("safeSaveChanges and onChanges still work and each warn once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    delete (globalThis as Record<string, unknown>).__manywidgets_deprecated__;
+    const m = fakeModel({ a: 1 });
+    safeSaveChanges(m);
+    safeSaveChanges(m);
+    let n = 0;
+    const off = onChanges(m as never, ["a"], () => n++);
+    onChanges(m as never, ["a"], () => {})();
+    m.set("a", 2);
+    off();
+    expect(m.saved).toBe(2);
+    expect(n).toBe(1);
+    const texts = warn.mock.calls.map((c) => String(c[0]));
+    expect(texts.filter((t) => t.includes("safeSaveChanges"))).toHaveLength(1);
+    expect(texts.filter((t) => t.includes("onChanges"))).toHaveLength(1);
+    warn.mockRestore();
   });
 });
 
@@ -149,28 +158,6 @@ describe("deliverCustomMessage", () => {
   it("no-ops when neither delivery path exists", () => {
     const bare = { get: () => undefined, set: () => {} };
     expect(() => deliverCustomMessage(bare as never, { type: "x" })).not.toThrow();
-  });
-});
-
-describe("ModelHandle.sendCustom", () => {
-  let cleanup: () => void;
-  afterEach(() => cleanup?.());
-
-  it("fans a custom message out to every matching proxy", async () => {
-    const p1 = fakeModel({}, { model_id: "map-1" });
-    const p2 = fakeModel({}, { model_id: "map-1" });
-    cleanup = installHostRegistry([p1, p2]);
-    const seen: unknown[] = [];
-    p1.on("msg:custom", (m) => seen.push(m));
-    p2.on("msg:custom", (m) => seen.push(m));
-
-    const handle = await resolveModel(fakeModel({}) as never, "map-1");
-    handle.sendCustom({ type: "fly-to", longitude: 1 });
-
-    expect(seen).toEqual([
-      { type: "fly-to", longitude: 1 },
-      { type: "fly-to", longitude: 1 },
-    ]);
   });
 });
 
@@ -255,6 +242,21 @@ describe("applyThemeVars", () => {
     expect(parent.classList.contains("manywidgets-theme-defaults")).toBe(true);
     expect(child.classList.contains("manywidgets-theme")).toBe(true);
     expect(child.classList.contains("manywidgets-theme-defaults")).toBe(false);
+  });
+
+  it("gives the defaults zero specificity so a widget's own CSS token block wins", () => {
+    const el = mountEl();
+    applyThemeVars(el, fakeModel({ theme_vars: {} }) as never);
+    const css = document.querySelector(
+      'style[data-manywidgets-css="manywidgets-theme-defaults"]',
+    )?.textContent ?? "";
+    // Every rule that sets default tokens is wrapped in :where(): specificity
+    // (0,0,0), so `.my-widget { --mw-color-accent: … }` in a widget's _css wins.
+    const selectors = [...css.matchAll(/^([^\s{}][^{}]*)\{/gm)].map((m) => m[1].trim());
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const selector of selectors) {
+      expect(selector.startsWith(":where(") && selector.endsWith(")")).toBe(true);
+    }
   });
 
   it("defaults to verified MyST tokens before Jupyter and hardcoded fallbacks", () => {
